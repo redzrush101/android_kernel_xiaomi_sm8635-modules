@@ -758,6 +758,7 @@ static void pmic_glink_remove(struct platform_device *pdev)
 
 static const struct of_device_id pmic_glink_of_match[] = {
 	{ .compatible = "qcom,qti-pmic-glink" },
+	{ .compatible = "qcom,pmic-glink" },
 	{}
 };
 MODULE_DEVICE_TABLE(of, pmic_glink_of_match);
