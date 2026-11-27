@@ -560,7 +560,7 @@ free_key:
 EXPORT_SYMBOL_GPL(qcom_ice_derive_sw_secret);
 
 static struct qcom_ice *qcom_ice_create(struct device *dev,
-					void __iomem *base)
+					void __iomem *base, bool legacy_hwkm)
 {
 	struct qcom_ice *engine;
 
@@ -599,7 +599,7 @@ static struct qcom_ice *qcom_ice_create(struct device *dev,
 			return ERR_CAST(engine->core_clk);
 	}
 
-	engine->use_hwkm = of_property_read_bool(dev->of_node,
+	engine->use_hwkm = legacy_hwkm || of_property_read_bool(dev->of_node,
 						 "qcom,ice-use-hwkm");
 
 	if (!qcom_ice_check_supported(engine))
@@ -628,11 +628,32 @@ struct qcom_ice *of_qcom_ice_get(struct device *dev)
 	struct platform_device *pdev = to_platform_device(dev);
 	struct qcom_ice *ice;
 	struct device_node *node;
-	struct resource *res;
+	struct resource *res, *hwkm;
+	struct resource combined;
 	void __iomem *base;
 
 	if (!dev || !dev->of_node)
 		return ERR_PTR(-ENODEV);
+
+	/*
+	 * Stock Cliffs UFS supplies separate, adjacent ICE and HWKM windows.
+	 * Map both so the existing ICE-relative HWKM offsets are valid.
+	 */
+	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "ufs_ice");
+	if (res) {
+		hwkm = platform_get_resource_byname(pdev, IORESOURCE_MEM, "ufs_ice_hwkm");
+		if (!hwkm || resource_size(res) != QCOM_ICE_HWKM_REG_OFFSET ||
+		    hwkm->start != res->end + 1 ||
+		    resource_size(hwkm) < QCOM_ICE_REG_HWKM_BANK0_BBAC_4 + sizeof(u32))
+			return ERR_PTR(-EINVAL);
+
+		combined = *res;
+		combined.end = hwkm->end;
+		base = devm_ioremap_resource(dev, &combined);
+		if (IS_ERR(base))
+			return ERR_CAST(base);
+		return qcom_ice_create(dev, base, true);
+	}
 
 	/*
 	 * In order to support legacy style devicetree bindings, we need
@@ -646,7 +667,7 @@ struct qcom_ice *of_qcom_ice_get(struct device *dev)
 			return ERR_CAST(base);
 
 		/* create ICE instance using consumer dev */
-		return qcom_ice_create(&pdev->dev, base);
+		return qcom_ice_create(&pdev->dev, base, false);
 	}
 
 	/*
@@ -701,7 +722,7 @@ static int qcom_ice_probe(struct platform_device *pdev)
 		return PTR_ERR(base);
 	}
 
-	engine = qcom_ice_create(&pdev->dev, base);
+	engine = qcom_ice_create(&pdev->dev, base, false);
 	if (IS_ERR(engine))
 		return PTR_ERR(engine);
 
