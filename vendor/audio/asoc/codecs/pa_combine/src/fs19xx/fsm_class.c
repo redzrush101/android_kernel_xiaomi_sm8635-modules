@@ -30,7 +30,7 @@ static int fsm_check_dev_index(int ndev, int index) {
   return -EINVAL;
 }
 
-static ssize_t fsm_re25_show(struct class *class, struct class_attribute *attr,
+static ssize_t fsm_re25_show(const struct class *class, const struct class_attribute *attr,
                              char *buf) {
   fsm_config_t *cfg = fsm_get_config();
   struct fsadsp_cmd_re25 cmd_re25;
@@ -59,7 +59,7 @@ static ssize_t fsm_re25_show(struct class *class, struct class_attribute *attr,
   return size;
 }
 
-static ssize_t fsm_f0_show(struct class *class, struct class_attribute *attr,
+static ssize_t fsm_f0_show(const struct class *class, const struct class_attribute *attr,
                            char *buf) {
   int payload[FSM_CALIB_PAYLOAD_SIZE];
   struct preset_file *pfile;
@@ -94,7 +94,7 @@ static ssize_t fsm_f0_show(struct class *class, struct class_attribute *attr,
   return size;
 }
 
-static ssize_t fsm_info_show(struct class *class, struct class_attribute *attr,
+static ssize_t fsm_info_show(const struct class *class, const struct class_attribute *attr,
                              char *buf) {
   fsm_version_t version;
   struct preset_file *pfile;
@@ -114,8 +114,8 @@ static ssize_t fsm_info_show(struct class *class, struct class_attribute *attr,
   return len;
 }
 
-static ssize_t fsm_debug_store(struct class *class,
-                               struct class_attribute *attr, const char *buf,
+static ssize_t fsm_debug_store(const struct class *class,
+                               const struct class_attribute *attr, const char *buf,
                                size_t len) {
   fsm_config_t *cfg = fsm_get_config();
   int value = simple_strtoul(buf, NULL, 0);

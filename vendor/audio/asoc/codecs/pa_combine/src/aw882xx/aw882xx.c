@@ -1789,7 +1789,7 @@ static int aw882xx_gpio_request(struct aw882xx *aw882xx) {
   }
 
   if (gpio_is_valid(aw882xx->irq_gpio)) {
-    ret = devm_gpio_request_one(aw882xx->dev, aw882xx->irq_gpio, GPIOF_DIR_IN,
+    ret = devm_gpio_request_one(aw882xx->dev, aw882xx->irq_gpio, GPIOD_IN,
                                 "aw882xx_int");
     if (ret) {
       aw_dev_err(aw882xx->dev, "int request failed");
@@ -2436,8 +2436,7 @@ static struct attribute_group aw882xx_attribute_group = {
     .attrs = aw882xx_attributes,
 };
 
-static int aw882xx_i2c_probe(struct i2c_client *i2c,
-                             const struct i2c_device_id *id) {
+static int aw882xx_i2c_probe(struct i2c_client *i2c) {
   int ret;
   struct aw882xx *aw882xx = NULL;
   struct device_node *np = i2c->dev.of_node;
@@ -2451,7 +2450,7 @@ static int aw882xx_i2c_probe(struct i2c_client *i2c,
 
   if (!check_smartpa_type("aw882xx")) {
     aw_dev_err(&i2c->dev, "other smartpa type already set, no need to probe");
-    ret = exfsm_i2c_probe(i2c, id);
+    ret = exfsm_i2c_probe(i2c);
     return ret;
   }
 
@@ -2502,7 +2501,7 @@ static int aw882xx_i2c_probe(struct i2c_client *i2c,
         gpio_free(aw882xx->spksw_gpio);
       }
       devm_kfree(&i2c->dev, aw882xx);
-      ret = exfsm_i2c_probe(i2c, id);
+      ret = exfsm_i2c_probe(i2c);
       return ret;
     }
   }

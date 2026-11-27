@@ -447,8 +447,7 @@ MODULE_DEVICE_TABLE(of, fsm_match_tbl);
 #endif
 #endif
 
-static int fsm_i2c_probe(struct i2c_client *i2c,
-                         const struct i2c_device_id *id) {
+static int fsm_i2c_probe(struct i2c_client *i2c) {
   fsm_config_t *cfg = fsm_get_config();
   fsm_dev_t *fsm_dev;
   int ret = 0;
@@ -558,8 +557,8 @@ static void fsm_i2c_remove(struct i2c_client *i2c) {
   dev_info(&i2c->dev, "i2c removed");
 }
 
-int exfsm_i2c_probe(struct i2c_client *i2c, const struct i2c_device_id *id) {
-  return fsm_i2c_probe(i2c, id);
+int exfsm_i2c_probe(struct i2c_client *i2c) {
+  return fsm_i2c_probe(i2c);
 }
 EXPORT_SYMBOL(exfsm_i2c_probe);
 
