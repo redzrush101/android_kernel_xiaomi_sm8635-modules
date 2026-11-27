@@ -287,6 +287,7 @@ struct qcom_llcc_config {
 	bool need_llcc_cfg;
 	bool irq_configured;
 	bool no_edac;
+	bool v50_layout;
 };
 
 struct qcom_sct_config {
@@ -661,6 +662,29 @@ static const struct llcc_slice_config pineapple_data[] = {
 	{LLCC_ISLAND1,  12, 5888, 7, 1,      0x0, 0x7FFFFF, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 	{LLCC_DISP_WB,  23, 1024, 1, 1, 0xFFFFFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 	{LLCC_VIDVSP,   28,  256, 3, 1, 0xFFFFFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+};
+
+/* Cliffs exposes one base region with four bank offsets and a broadcast region. */
+#define CLIFFS_LLCC_BANKS	4
+
+static const struct llcc_slice_config cliffs_data[] = {
+	{LLCC_CPUSS,     1, 3200, 0, 0, 0x3FFF, 0x0, 0, 0x0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_VIDSC0,    2,  128, 3, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_AUDIO,     6,  256, 1, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_MDMHPGRW, 25, 1024, 3, 0, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_GPUHTW,   11,  256, 1, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_GPU,       9, 3200, 1, 0, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_MMUHWT,   18,  512, 1, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_DISP,     16, 3584, 1, 1, 0x3FFF, 0x0, 2, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_MDMHPFX,  24, 1024, 3, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_MDMPNG,   27,  256, 3, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_MODPE,   29,   64, 1, 1, 0x3C00, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0},
+	{LLCC_WRCACHE,    31,  512, 1, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_CAMEXP0,   4,  256, 3, 1,    0xF, 0x0, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_CAMEXP1,   7, 1536, 2, 1, 0x3FF0, 0x0, 2, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_LCPDARE,  30,  128, 3, 1, 0x3FFF, 0x0, 0, 0x0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0},
+	{LLCC_AENPU,     3, 2048, 1, 1, 0x3FFF, 0x0, 2, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{LLCC_ISLAND1,  12, 3328, 7, 1, 0x0, 0x1FFF, 0, 0x0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 };
 
 static const struct llcc_slice_config sun_data[] = {
@@ -1533,6 +1557,17 @@ static const struct qcom_llcc_config pineapple_cfg[] = {
 	},
 };
 
+static const struct qcom_llcc_config cliffs_cfg[] = {
+	{
+		.sct_data	    = cliffs_data,
+		.size		    = ARRAY_SIZE(cliffs_data),
+		.need_llcc_cfg  = true,
+		.reg_offset = llcc_v2_1_reg_offset,
+		.no_edac = true,
+		.v50_layout = true,
+	},
+};
+
 static const struct qcom_llcc_config sun_cfg[] = {
 	{
 		.sct_data       = sun_data,
@@ -1730,6 +1765,11 @@ static const struct qcom_sct_config x1e80100_cfgs = {
 static const struct qcom_sct_config pineapple_cfgs = {
 	.llcc_config	= pineapple_cfg,
 	.num_config	= ARRAY_SIZE(pineapple_cfg),
+};
+
+static const struct qcom_sct_config cliffs_cfgs = {
+	.llcc_config	= cliffs_cfg,
+	.num_config	= ARRAY_SIZE(cliffs_cfg),
 };
 
 static const struct qcom_sct_config sun_cfgs = {
@@ -3089,69 +3129,92 @@ static int qcom_llcc_probe(struct platform_device *pdev)
 		goto err;
 	cfg = &cfgs->llcc_config[cfg_index];
 
-	ret = regmap_read(regmap, cfg->reg_offset[LLCC_COMMON_STATUS0], &num_banks);
-	if (ret)
-		goto err;
-	num_banks &= LLCC_LB_CNT_MASK;
-	num_banks >>= LLCC_LB_CNT_SHIFT;
-	ret = qcom_llcc_override_num_banks(dev, &num_banks);
-	if (ret)
-		goto err;
-	if (!num_banks) {
-		dev_err(dev, "Invalid LLCC bank count\n");
-		ret = -EINVAL;
-		goto err;
-	}
-
-	drv_data->num_banks = num_banks;
-
-	drv_data->regmaps = devm_kcalloc(dev, num_banks, sizeof(*drv_data->regmaps), GFP_KERNEL);
-	if (!drv_data->regmaps) {
-		ret = -ENOMEM;
-		goto err;
-	}
-
-	drv_data->regmaps[0] = regmap;
-
-	/* Initialize rest of LLCC bank regmaps */
-	for (i = 1; i < num_banks; i++) {
-		char *base __free(kfree) = kasprintf(GFP_KERNEL, "llcc%d_base", i);
-
-		drv_data->regmaps[i] = qcom_llcc_init_mmio(pdev, i, base);
-		if (IS_ERR(drv_data->regmaps[i])) {
-			ret = PTR_ERR(drv_data->regmaps[i]);
+	if (!cfg->v50_layout) {
+		ret = regmap_read(regmap, cfg->reg_offset[LLCC_COMMON_STATUS0], &num_banks);
+		if (ret)
+			goto err;
+		num_banks &= LLCC_LB_CNT_MASK;
+		num_banks >>= LLCC_LB_CNT_SHIFT;
+		ret = qcom_llcc_override_num_banks(dev, &num_banks);
+		if (ret)
+			goto err;
+		if (!num_banks) {
+			dev_err(dev, "Invalid LLCC bank count\n");
+			ret = -EINVAL;
 			goto err;
 		}
 	}
 
-	/*For Single channel there is no BCAST region. hence use regmap0 for register access */
-	if (num_banks == 1) {
-		drv_data->bcast_regmap = drv_data->regmaps[0];
-	} else {
-		drv_data->bcast_regmap = qcom_llcc_init_mmio(pdev, i, "llcc_broadcast_or_base");
+	if (cfg->v50_layout) {
+		/*
+		 * Cliffs supplies a single bank region addressed by offset plus
+		 * one broadcast region; there are no per-bank DT resources.
+		 */
+		drv_data->num_banks = CLIFFS_LLCC_BANKS;
+		drv_data->regmaps = devm_kcalloc(dev, drv_data->num_banks,
+						 sizeof(*drv_data->regmaps), GFP_KERNEL);
+		if (!drv_data->regmaps) {
+			ret = -ENOMEM;
+			goto err;
+		}
+		drv_data->regmaps[0] = regmap;
+		drv_data->bcast_regmap = qcom_llcc_init_mmio(pdev, 1, "llcc_broadcast_base");
 		if (IS_ERR(drv_data->bcast_regmap)) {
 			ret = PTR_ERR(drv_data->bcast_regmap);
 			goto err;
 		}
-	}
+		drv_data->version = LLCC_VERSION_4_1_0_0;
+	} else {
+		drv_data->num_banks = num_banks;
 
-	/* Extract version of the IP */
-	ret = regmap_read(drv_data->bcast_regmap, cfg->reg_offset[LLCC_COMMON_HW_INFO],
-			  &version);
-	if (ret)
-		goto err;
+		drv_data->regmaps = devm_kcalloc(dev, num_banks, sizeof(*drv_data->regmaps), GFP_KERNEL);
+		if (!drv_data->regmaps) {
+			ret = -ENOMEM;
+			goto err;
+		}
 
-	drv_data->version = version;
+		drv_data->regmaps[0] = regmap;
 
-	/* Applicable only when drv_data->version >= 4.1 */
-	if (drv_data->version >= LLCC_VERSION_4_1_0_0) {
-		drv_data->bcast_and_regmap = qcom_llcc_init_mmio(pdev, i + 1, "llcc_broadcast_and_base");
-		if (IS_ERR(drv_data->bcast_and_regmap)) {
-			ret = PTR_ERR(drv_data->bcast_and_regmap);
-			if (ret == -EINVAL)
-				drv_data->bcast_and_regmap = NULL;
-			else
+		/* Initialize rest of LLCC bank regmaps */
+		for (i = 1; i < num_banks; i++) {
+			char *base __free(kfree) = kasprintf(GFP_KERNEL, "llcc%d_base", i);
+
+			drv_data->regmaps[i] = qcom_llcc_init_mmio(pdev, i, base);
+			if (IS_ERR(drv_data->regmaps[i])) {
+				ret = PTR_ERR(drv_data->regmaps[i]);
 				goto err;
+			}
+		}
+
+		/*For Single channel there is no BCAST region. hence use regmap0 for register access */
+		if (num_banks == 1) {
+			drv_data->bcast_regmap = drv_data->regmaps[0];
+		} else {
+			drv_data->bcast_regmap = qcom_llcc_init_mmio(pdev, i, "llcc_broadcast_or_base");
+			if (IS_ERR(drv_data->bcast_regmap)) {
+				ret = PTR_ERR(drv_data->bcast_regmap);
+				goto err;
+			}
+		}
+
+		/* Extract version of the IP */
+		ret = regmap_read(drv_data->bcast_regmap, cfg->reg_offset[LLCC_COMMON_HW_INFO],
+				  &version);
+		if (ret)
+			goto err;
+
+		drv_data->version = version;
+
+		/* Applicable only when drv_data->version >= 4.1 */
+		if (drv_data->version >= LLCC_VERSION_4_1_0_0) {
+			drv_data->bcast_and_regmap = qcom_llcc_init_mmio(pdev, i + 1, "llcc_broadcast_and_base");
+			if (IS_ERR(drv_data->bcast_and_regmap)) {
+				ret = PTR_ERR(drv_data->bcast_and_regmap);
+				if (ret == -EINVAL)
+					drv_data->bcast_and_regmap = NULL;
+				else
+					goto err;
+			}
 		}
 	}
 
@@ -3247,6 +3310,7 @@ static const struct of_device_id qcom_llcc_of_match[] = {
 	{ .compatible = "qcom,sm8650-llcc", .data = &sm8650_cfgs },
 	{ .compatible = "qcom,x1e80100-llcc", .data = &x1e80100_cfgs },
 	{ .compatible = "qcom,pineapple-llcc", .data = &pineapple_cfgs },
+	{ .compatible = "qcom,cliffs-llcc", .data = &cliffs_cfgs },
 	{ .compatible = "qcom,sun-llcc", .data = &sun_cfgs },
 	{ .compatible = "qcom,canoe-llcc", .data = &canoe_cfgs },
 	{ .compatible = "qcom,yupik-llcc", .data = &yupik_cfgs},
