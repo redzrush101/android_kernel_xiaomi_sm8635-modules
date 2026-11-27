@@ -1388,7 +1388,7 @@ static const struct reg_default lpass_cdc_defaults[] = {
 	{ LPASS_CDC_WSA2_PBR_CFG23, 0x00},
 };
 
-#ifndef CONFIG_BOLERO_VER_2P2
+#ifdef CONFIG_BOLERO_VER_2P85
 static bool is_applicable_2p8(int reg)
 {
 	switch (reg) {
@@ -1429,7 +1429,7 @@ static bool lpass_cdc_is_readable_register(struct device *dev,
 				       reg);
 	if (macro_id < 0 || !priv->macros_supported[macro_id])
 		return false;
-#ifndef CONFIG_BOLERO_VER_2P2
+#ifdef CONFIG_BOLERO_VER_2P85
 	if (macro_id == 0 && priv->version < LPASS_CDC_VERSION_2_8) {
 		if (is_applicable_2p8(reg) || reg > LPASS_CDC_TX7_TX_PATH_SEC6)
 			return false;
@@ -1459,7 +1459,7 @@ static bool lpass_cdc_is_writeable_register(struct device *dev,
 				       reg);
 	if (macro_id < 0 || !priv->macros_supported[macro_id])
 		return false;
-#ifndef CONFIG_BOLERO_VER_2P2
+#ifdef CONFIG_BOLERO_VER_2P85
 	if (macro_id == 0 && priv->version < LPASS_CDC_VERSION_2_8) {
 		if (is_applicable_2p8(reg) || reg > LPASS_CDC_TX7_TX_PATH_SEC6)
 			return false;
