@@ -38,6 +38,8 @@
 #include <linux/of_irq.h>
 #include <linux/of_gpio.h>
 #include <linux/of_platform.h>
+#include <linux/platform_device.h>
+#include <linux/pinctrl/consumer.h>
 
 #ifdef CONFIG_COMPAT
 #include <linux/compat.h>

@@ -412,7 +412,7 @@ static long fp_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 				       vendor_name);
 				return -EPERM;
 			}
-			pr_err("regulater addr is %d", fp_dev->vreg);
+			pr_err("regulater addr is %pK", fp_dev->vreg);
 			if (IS_ERR(fp_dev->vreg)) {
 				return -EPERM;
 			}
@@ -662,7 +662,7 @@ static int fp_probe(struct platform_device *driver_device)
 	}
 #endif
 	/* create class */
-	fp_dev->class = class_create(THIS_MODULE, FP_CLASS_NAME);
+	fp_dev->class = class_create(FP_CLASS_NAME);
 	if (IS_ERR(fp_dev->class)) {
 		pr_debug("Failed to create class.\n");
 		status = -ENODEV;
@@ -787,9 +787,9 @@ err_dts:
 }
 
 #ifdef CONFIG_FP_MTK_PLATFORM
-static int fp_remove(struct spi_device *driver_device)
+static void fp_remove(struct spi_device *driver_device)
 #else
-static int fp_remove(struct platform_device *driver_device)
+static void fp_remove(struct platform_device *driver_device)
 #endif
 {
 	struct fp_device *fp_dev = &fp;
@@ -852,7 +852,6 @@ static int fp_remove(struct platform_device *driver_device)
 	fp_power_off(fp_dev);
 	fp_dev->driver_device = NULL;
 	FUNC_EXIT();
-	return 0;
 }
 
 static const struct of_device_id fp_of_match[] = {
