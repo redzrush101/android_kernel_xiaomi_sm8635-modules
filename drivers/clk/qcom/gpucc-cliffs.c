@@ -20,9 +20,14 @@
 #include "reset.h"
 #include "vdd-level.h"
 
-static DEFINE_VDD_REGULATORS(vdd_cx, VDD_LOW + 1, 1, vdd_corner);
-static DEFINE_VDD_REGULATORS(vdd_mx, VDD_LOW + 1, 1, vdd_corner);
-static DEFINE_VDD_REGULATORS(vdd_mxc, VDD_NOMINAL + 1, 1, vdd_corner);
+/*
+ * The PLL rate_max tables describe tuning points through VDD_HIGH_L1.
+ * The 6.12 PLL prepare path votes for the calibration FMAX before enabling
+ * the PLL, so the vdd classes must cover every documented level.
+ */
+static DEFINE_VDD_REGULATORS(vdd_cx, VDD_HIGH_L1 + 1, 1, vdd_corner);
+static DEFINE_VDD_REGULATORS(vdd_mx, VDD_HIGH_L1 + 1, 1, vdd_corner);
+static DEFINE_VDD_REGULATORS(vdd_mxc, VDD_HIGH_L1 + 1, 1, vdd_corner);
 
 static struct clk_vdd_class *gpu_cc_cliffs_regulators[] = {
 	&vdd_cx,
