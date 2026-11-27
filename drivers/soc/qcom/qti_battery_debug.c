@@ -26,9 +26,9 @@
 #define MAX_BUF_LEN		SZ_4K
 #define BD_WAIT_TIME_MS		1000
 
-#define MAX_NUM_VOTABLES	12
+#define MAX_NUM_VOTABLES	25
 #define MAX_NUM_VOTERS		32
-#define MAX_NAME_LEN		12
+#define MAX_NAME_LEN		16
 
 struct all_votables_data {
 	u32			num_votables;
