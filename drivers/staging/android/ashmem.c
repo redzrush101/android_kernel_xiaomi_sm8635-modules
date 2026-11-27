@@ -24,6 +24,8 @@
 #include <linux/bitops.h>
 #include <linux/mutex.h>
 #include <linux/shmem_fs.h>
+#include <linux/shrinker.h>
+#include <linux/sched/mm.h>
 #include "ashmem.h"
 
 #define ASHMEM_NAME_PREFIX "dev/ashmem/"
@@ -103,6 +105,7 @@ static struct kmem_cache *ashmem_range_cachep __read_mostly;
  * syscalls operating on the backing shmem.
  */
 static struct lock_class_key backing_shmem_inode_class;
+static int (*shmem_mmap_fop)(struct file *, struct vm_area_struct *);
 
 /* Enable unpinning feature by default to retain compatibility with existing behavior. */
 static bool unpinning_enable = true;
@@ -386,7 +389,7 @@ ashmem_vmfile_get_unmapped_area(struct file *file, unsigned long addr,
 				unsigned long len, unsigned long pgoff,
 				unsigned long flags)
 {
-	return current->mm->get_unmapped_area(file, addr, len, pgoff, flags);
+	return mm_get_unmapped_area(current->mm, file, addr, len, pgoff, flags);
 }
 
 static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
@@ -443,6 +446,7 @@ static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
 		 */
 		if (!vmfile_fops.mmap) {
 			vmfile_fops = *vmfile->f_op;
+			shmem_mmap_fop = vmfile_fops.mmap;
 			vmfile_fops.mmap = ashmem_vmfile_mmap;
 			vmfile_fops.get_unmapped_area =
 					ashmem_vmfile_get_unmapped_area;
@@ -456,7 +460,11 @@ static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
 	 * shmem_set_file while we're in staging. -jstultz
 	 */
 	if (vma->vm_flags & VM_SHARED) {
-		ret = shmem_zero_setup(vma);
+		/*
+		 * The shmem mmap op sets shmem_anon_vm_ops; the backing
+		 * file is swapped in by vma_set_file() below.
+		 */
+		ret = shmem_mmap_fop ? shmem_mmap_fop(asma->file, vma) : -EINVAL;
 		if (ret) {
 			fput(asma->file);
 			goto out;
@@ -501,7 +509,7 @@ ashmem_shrink_scan(struct shrinker *shrink, struct shrink_control *sc)
 		return SHRINK_STOP;
 
 	if (!mutex_trylock(&ashmem_mutex))
-		return -1;
+		return SHRINK_STOP;
 
 	while (!list_empty(&ashmem_lru_list)) {
 		struct ashmem_range *range =
@@ -517,9 +525,8 @@ ashmem_shrink_scan(struct shrinker *shrink, struct shrink_control *sc)
 
 		freed += range_size(range);
 		mutex_unlock(&ashmem_mutex);
-		f->f_op->fallocate(f,
-				   FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE,
-				   start, end - start);
+		vfs_fallocate(f, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE,
+			      start, end - start);
 		fput(f);
 		if (atomic_dec_and_test(&ashmem_shrink_inflight))
 			wake_up_all(&ashmem_shrink_wait);
@@ -544,15 +551,7 @@ ashmem_shrink_count(struct shrinker *shrink, struct shrink_control *sc)
 	return unpinning_enable ? lru_count : SHRINK_EMPTY;
 }
 
-static struct shrinker ashmem_shrinker = {
-	.count_objects = ashmem_shrink_count,
-	.scan_objects = ashmem_shrink_scan,
-	/*
-	 * XXX (dchinner): I wish people would comment on why they need on
-	 * significant changes to the default value here
-	 */
-	.seeks = DEFAULT_SEEKS * 4,
-};
+static struct shrinker *ashmem_shrinker;
 
 static int set_prot_mask(struct ashmem_area *asma, unsigned long prot)
 {
@@ -898,8 +897,8 @@ static long ashmem_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 				.gfp_mask = GFP_KERNEL,
 				.nr_to_scan = LONG_MAX,
 			};
-			ret = ashmem_shrink_count(&ashmem_shrinker, &sc);
-			ashmem_shrink_scan(&ashmem_shrinker, &sc);
+			ret = ashmem_shrink_count(ashmem_shrinker, &sc);
+			ashmem_shrink_scan(ashmem_shrinker, &sc);
 		}
 		break;
 	case ASHMEM_GET_FILE_ID:
@@ -1103,11 +1102,16 @@ static int __init ashmem_init(void)
 		}
 	}
 
-	ret = register_shrinker(&ashmem_shrinker, "android-ashmem");
-	if (ret) {
-		pr_err("failed to register shrinker!\n");
+	ashmem_shrinker = shrinker_alloc(0, "android-ashmem");
+	if (!ashmem_shrinker) {
+		pr_err("failed to allocate shrinker!\n");
+		ret = -ENOMEM;
 		goto out_demisc;
 	}
+	ashmem_shrinker->count_objects = ashmem_shrink_count;
+	ashmem_shrinker->scan_objects = ashmem_shrink_scan;
+	ashmem_shrinker->seeks = DEFAULT_SEEKS * 4;
+	shrinker_register(ashmem_shrinker);
 
 	pr_info("initialized\n");
 
@@ -1122,4 +1126,22 @@ out_free1:
 out:
 	return ret;
 }
-device_initcall(ashmem_init);
+static void __exit ashmem_exit(void)
+{
+	int i;
+
+	shrinker_free(ashmem_shrinker);
+
+	for (i = ARRAY_SIZE(ashmem_miscs) - 1; i >= 0; i--)
+		misc_deregister(&ashmem_miscs[i]);
+
+	kmem_cache_destroy(ashmem_range_cachep);
+	kmem_cache_destroy(ashmem_area_cachep);
+}
+
+module_init(ashmem_init);
+module_exit(ashmem_exit);
+
+MODULE_LICENSE("GPL v2");
+MODULE_DESCRIPTION("Anonymous Shared Memory Subsystem");
+MODULE_AUTHOR("Robert Love <rlove@google.com>");
