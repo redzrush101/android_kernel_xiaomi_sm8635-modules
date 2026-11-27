@@ -55,6 +55,12 @@
 #endif
 
 #include "msm_drv.h"
+#include "hfi/hfi_msm_drv.h"
+#include "hfi/hfi_utils.h"
+#include "sde/hfi/hfi_kms.h"
+#include "sde/hfi/hfi_color_proc.h"
+#include "dsi/hfi/dsi_display_hfi.h"
+#include "dsi/hfi/dsi_hfi.h"
 #include "msm_gem.h"
 #include "msm_kms.h"
 #include "msm_mmu.h"
@@ -205,6 +211,23 @@ module_param(dumpstate, bool, 0600);
 static bool modeset = true;
 MODULE_PARM_DESC(modeset, "Use kernel modesetting [KMS] (1=on (default), 0=disable)");
 module_param(modeset, bool, 0600);
+
+/*
+ * Peridot's ABL appends these vendor properties to the kernel command line.
+ * They are consumed by the Xiaomi display stack; declare them so the module
+ * loader does not warn about unknown parameters.
+ */
+static char oled_wp[64];
+MODULE_PARM_DESC(oled_wp, "ABL OLED write-protection fuse value");
+module_param_string(oled_wp, oled_wp, sizeof(oled_wp), 0400);
+
+static unsigned int debugpolicy;
+MODULE_PARM_DESC(debugpolicy, "ABL debug policy value");
+module_param(debugpolicy, uint, 0400);
+
+static char cell_id[64];
+MODULE_PARM_DESC(cell_id, "ABL panel cell id");
+module_param_string(cell_id, cell_id, sizeof(cell_id), 0400);
 
 /*
  * Util/helpers:
@@ -2662,3 +2685,144 @@ module_exit(msm_drm_unregister);
 MODULE_AUTHOR("Rob Clark <robdclark@gmail.com");
 MODULE_DESCRIPTION("MSM DRM Driver");
 MODULE_LICENSE("GPL");
+
+#if !IS_ENABLED(CONFIG_MDSS_HFI)
+/*
+ * Stubs for the HFI virtualization interfaces when CONFIG_MDSS_HFI is off.
+ * The normal display path never selects HFI operation, but the shared KMS
+ * code still references these entry points.
+ */
+int hfi_msm_drv_hfi_init(struct msm_drm_private *priv)
+{
+	return -EINVAL;
+}
+
+int hfi_kms_get_catalog_data(struct hfi_kms *hfi_kms)
+{
+	return -EINVAL;
+}
+
+int hfi_kms_send_trace_cfg(struct hfi_kms *hfi_kms, u32 enable)
+{
+	return 0;
+}
+
+int hfi_kms_set_reg_dma_buffer(struct hfi_kms *hfi_kms,
+		struct sde_reg_dma_buffer *buffer)
+{
+	return 0;
+}
+
+int hfi_kms_send_idle_timer_ctrl(struct hfi_kms *hfi_kms, bool timer_state)
+{
+	return 0;
+}
+
+int hfi_util_u32_prop_helper_get_size(struct hfi_util_u32_prop_helper *prop_helper)
+{
+	return 0;
+}
+
+void *hfi_util_u32_prop_helper_get_payload_addr(
+		struct hfi_util_u32_prop_helper *prop_helper)
+{
+	return NULL;
+}
+
+int hfi_util_u32_prop_helper_reset(struct hfi_util_u32_prop_helper *prop_helper)
+{
+	return 0;
+}
+
+int hfi_util_u32_prop_helper_prop_count(struct hfi_util_u32_prop_helper *prop_helper)
+{
+	return 0;
+}
+
+void hfi_sspp_setup_csc(struct sde_hw_pipe *ctx, struct sde_csc_cfg *data,
+	enum msm_disp_op disp_op)
+{
+}
+
+void hfi_setup_ucsc_igcv1(struct sde_hw_pipe *ctx,
+		enum sde_sspp_multirect_index index, void *data)
+{
+}
+
+void hfi_setup_ucsc_gcv1(struct sde_hw_pipe *ctx,
+		enum sde_sspp_multirect_index index, void *data)
+{
+}
+
+void hfi_setup_ucsc_cscv1(struct sde_hw_pipe *ctx,
+		enum sde_sspp_multirect_index index, void *data)
+{
+}
+
+void hfi_setup_ucsc_unmultv1(struct sde_hw_pipe *ctx,
+		enum sde_sspp_multirect_index index, void *data)
+{
+}
+
+void hfi_setup_ucsc_alpha_ditherv1(struct sde_hw_pipe *ctx,
+		enum sde_sspp_multirect_index index, void *data)
+{
+}
+
+void hfi_setup_dspp_pa_dither_v1_7(struct sde_hw_dspp *ctx, void *cfg)
+{
+}
+
+void hfi_setup_dspp_spr_dither_v2(struct sde_hw_dspp *ctx, void *cfg)
+{
+}
+
+void hfi_setup_demura_backlight_cfg_v4(struct sde_hw_dspp *ctx,
+		struct sde_hw_cp_cfg *hw_cfg)
+{
+}
+
+int hfi_util_u32_prop_helper_add_prop(struct hfi_util_u32_prop_helper *prop_helper,
+		u32 prop_id, enum hfi_util_prop_type type, void *prop_value, u32 sz)
+{
+	return 0;
+}
+
+int hfi_util_u32_prop_helper_add_prop_by_obj(struct hfi_util_u32_prop_helper *prop_helper,
+		u32 prop_id, u32 obj_id, enum hfi_util_prop_type type,
+		void *prop_value, u32 sz)
+{
+	return 0;
+}
+
+int hfi_msm_drv_init(struct drm_device *dev)
+{
+	return 0;
+}
+
+void dsi_display_setup_ops(struct dsi_display *display)
+{
+	display->display_ops.display_prepare[MSM_DISP_OP_HWIO] = dsi_display_prepare;
+	display->display_ops.display_enable[MSM_DISP_OP_HWIO] = dsi_display_enable;
+	display->display_ops.post_enable[MSM_DISP_OP_HWIO] = dsi_display_post_enable;
+	display->display_ops.pre_disable[MSM_DISP_OP_HWIO] = dsi_display_pre_disable;
+	display->display_ops.display_disable[MSM_DISP_OP_HWIO] = dsi_display_disable;
+	display->display_ops.display_unprepare[MSM_DISP_OP_HWIO] = dsi_display_unprepare;
+}
+
+int dsi_display_hfi_setup_hfi(struct dsi_display *display,
+		struct hfi_adapter_t *hfi_host)
+{
+	return -EINVAL;
+}
+
+int dsi_hfi_panel_init(struct dsi_display *display, struct dsi_panel *panel)
+{
+	return 0;
+}
+
+int dsi_hfi_host_transfer_sub(struct mipi_dsi_host *host, struct dsi_cmd_desc *cmd)
+{
+	return -EINVAL;
+}
+#endif

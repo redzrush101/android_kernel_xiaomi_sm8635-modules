@@ -115,7 +115,10 @@ struct kms_hfi_cb {
  */
 int hfi_kms_reg_client(struct drm_device *dev);
 #else
-int hfi_kms_reg_client(struct drm_device *dev);
+static inline int hfi_kms_reg_client(struct drm_device *dev)
+{
+	return 0;
+}
 #endif // IS_ENABLED(CONFIG_MDSS_HFI)
 
 #if IS_ENABLED(CONFIG_MDSS_HFI)
@@ -126,7 +129,10 @@ int hfi_kms_reg_client(struct drm_device *dev);
  */
 int hfi_kms_init(struct sde_kms *sde_kms);
 #else
-int hfi_kms_init(struct sde_kms *sde_kms);
+static inline int hfi_kms_init(struct sde_kms *sde_kms)
+{
+	return 0;
+}
 #endif // IS_ENABLED(CONFIG_MDSS_HFI)
 
 /**
