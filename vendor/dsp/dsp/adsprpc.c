@@ -25,7 +25,12 @@
 #include <linux/arch_topology.h>
 #include <linux/hash.h>
 #include <linux/msm_ion.h>
-#include <linux/qcom_scm.h>
+#include <linux/firmware/qcom/qcom_scm.h>
+
+/* The 6.12 dma-mapping header dropped this legacy Qualcomm attribute. */
+#ifndef DMA_ATTR_SYS_CACHE_ONLY
+#define DMA_ATTR_SYS_CACHE_ONLY (0UL)
+#endif
 #include <linux/ipc_logging.h>
 #include <linux/remoteproc/qcom_rproc.h>
 #include <linux/scatterlist.h>
@@ -34,6 +39,7 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_platform.h>
+#include <linux/platform_device.h>
 #include <linux/dma-map-ops.h>
 #include <linux/cma.h>
 #include <linux/sort.h>
@@ -573,7 +579,7 @@ static inline void fastrpc_update_txmsg_buf(struct smq_msg *msg,
 	spin_unlock_irqrestore(&chan->gmsg_log.lock, flags);
 bail:
 	if (err)
-		ADSPRPC_ERR("adsprpc: %s: unable to update txmsg buf (err %d) for ctx: 0x%x\n",
+		ADSPRPC_ERR("adsprpc: %s: unable to update txmsg buf (err %d) for ctx: 0x%llx\n",
 			__func__, err, ctx->msg.invoke.header.ctx);
 }
 
@@ -755,7 +761,7 @@ skip_buf_cache:
 		if (err) {
 			err = -ECHRNG;
 			ADSPRPC_ERR(
-				"invalid channel 0x%zx set for session\n",
+				"invalid channel 0x%x set for session\n",
 				cid);
 			goto bail;
 		}
@@ -1285,7 +1291,7 @@ static int fastrpc_mmap_create(struct fastrpc_file *fl, int fd, struct dma_buf *
 		}
 	} else if (mflags == FASTRPC_MAP_FD_NOMAP) {
 		if (map->attr & FASTRPC_ATTR_KEEP_MAP) {
-			ADSPRPC_ERR("Invalid attribute 0x%x for fd %d\n", map->attr, fd);
+			ADSPRPC_ERR("Invalid attribute 0x%lx for fd %d\n", map->attr, fd);
 			err = -EINVAL;
 			goto bail;
 		}
@@ -1796,7 +1802,7 @@ static int context_build_overlap(struct smq_invoke_ctx *ctx)
 			if (err) {
 				err = -EFAULT;
 				ADSPRPC_ERR(
-					"Invalid address 0x%llx and size %zu\n",
+					"Invalid address 0x%lx and size %zu\n",
 					(uintptr_t)lpra[i].buf.pv,
 					lpra[i].buf.len);
 				goto bail;
@@ -2065,7 +2071,7 @@ static void context_free(struct smq_invoke_ctx *ctx)
 	VERIFY(err, VALID_FASTRPC_CID(cid));
 	if (err) {
 		ADSPRPC_ERR(
-			"invalid channel 0x%zx set for session\n",
+			"invalid channel 0x%x set for session\n",
 								cid);
 		return;
 	}
@@ -2609,7 +2615,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 		}
 		if (templen > DEBUG_PRINT_SIZE_LIMIT)
 			ADSPRPC_WARN(
-				"user passed non ion buffer size %zu, mend 0x%llx mstart 0x%llx, sc 0x%x  handle 0x%x\n",
+				"user passed non ion buffer size %zu, mend 0x%lx mstart 0x%lx, sc 0x%x  handle 0x%x\n",
 				templen, mend, mstart, sc, ctx->handle);
 		copylen += templen;
 	}
@@ -2681,7 +2687,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 				if (err) {
 					up_read(&current->mm->mmap_lock);
 					ADSPRPC_ERR(
-						"buffer VA invalid for fd %d, IPA 0x%llx, VA 0x%llx, vma start 0x%llx\n",
+						"buffer VA invalid for fd %d, IPA 0x%llx, VA 0x%lx, vma start 0x%lx\n",
 						map->fd, map->phys, map->va, vma->vm_start);
 					err = -EFAULT;
 					goto bail;
@@ -2691,7 +2697,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 				VERIFY(err, offset + len <= (uintptr_t)map->size);
 				if (err) {
 					ADSPRPC_ERR(
-						"buffer address is invalid for the fd passed for %d address 0x%llx and size %zu\n",
+						"buffer address is invalid for the fd passed for %d address 0x%lx and size %zu\n",
 						i, (uintptr_t)lpra[i].buf.pv,
 						lpra[i].buf.len);
 					err = -EFAULT;
@@ -2711,7 +2717,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 					(map->phys + map->size)) {
 				err = -EFAULT;
 				ADSPRPC_ERR(
-					"Invalid buffer addr 0x%llx len 0x%zx IPA 0x%llx size 0x%llx fd %d\n",
+					"Invalid buffer addr 0x%llx len 0x%zx IPA 0x%llx size 0x%zx fd %d\n",
 					buf, len, map->phys, map->size, map->fd);
 				goto bail;
 			}
@@ -2798,7 +2804,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 		}
 		if (len > DEBUG_PRINT_SIZE_LIMIT)
 			ADSPRPC_DEBUG(
-				"copied non ion buffer sc 0x%x pv 0x%llx, mend 0x%llx mstart 0x%llx, len %zu\n",
+				"copied non ion buffer sc 0x%x pv 0x%llx, mend 0x%lx mstart 0x%lx, len %zu\n",
 				sc, rpra[i].buf.pv,
 				ctx->overps[oix]->mend,
 				ctx->overps[oix]->mstart, len);
@@ -2830,7 +2836,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 					dma_buf_end_cpu_access(map->buf,
 						DMA_TO_DEVICE);
 					ADSPRPC_DEBUG(
-						"sc 0x%x pv 0x%llx, mend 0x%llx mstart 0x%llx, len %zu size %zu\n",
+						"sc 0x%x pv 0x%llx, mend 0x%lx mstart 0x%lx, len %llu size %zu\n",
 						sc, rpra[i].buf.pv,
 						ctx->overps[oix]->mend,
 						ctx->overps[oix]->mstart,
@@ -2867,7 +2873,7 @@ static int get_args(uint32_t kernel, struct smq_invoke_ctx *ctx)
 						map->buf, DMA_TO_DEVICE, offset,
 						flush_len);
 					ADSPRPC_DEBUG(
-						"sc 0x%x vm_start 0x%llx pv 0x%llx, offset 0x%llx, mend 0x%llx mstart 0x%llx, len %zu size %zu\n",
+						"sc 0x%x vm_start 0x%lx pv 0x%llx, offset 0x%lx, mend 0x%lx mstart 0x%lx, len %llu size %zu\n",
 						sc, vma->vm_start,
 						rpra[i].buf.pv, offset,
 						ctx->overps[oix]->mend,
@@ -2926,7 +2932,7 @@ static int put_args(uint32_t kernel, struct smq_invoke_ctx *ctx,
 				rpra[i].buf.len);
 			if (err) {
 				ADSPRPC_ERR(
-					"Invalid size 0x%llx for output argument %d ret %ld\n",
+					"Invalid size 0x%llx for output argument %d ret %d\n",
 					rpra[i].buf.len, i+1, err);
 				err = -EFAULT;
 				goto bail;
@@ -3011,7 +3017,7 @@ static void inv_args(struct smq_invoke_ctx *ctx)
 					dma_buf_end_cpu_access(map->buf,
 						DMA_TO_DEVICE);
 					ADSPRPC_DEBUG(
-						"sc 0x%x pv 0x%llx, mend 0x%llx mstart 0x%llx, len %zu size %zu\n",
+						"sc 0x%x pv 0x%llx, mend 0x%lx mstart 0x%lx, len %llu size %zu\n",
 						sc, rpra[over].buf.pv,
 						ctx->overps[i]->mend,
 						ctx->overps[i]->mstart,
@@ -3049,7 +3055,7 @@ static void inv_args(struct smq_invoke_ctx *ctx)
 						DMA_TO_DEVICE, offset,
 						inv_len);
 					ADSPRPC_DEBUG(
-						"sc 0x%x vm_start 0x%llx pv 0x%llx, offset 0x%llx, mend 0x%llx mstart 0x%llx, len %zu size %zu\n",
+						"sc 0x%x vm_start 0x%lx pv 0x%llx, offset 0x%lx, mend 0x%lx mstart 0x%lx, len %llu size %zu\n",
 						sc, vma->vm_start,
 						rpra[over].buf.pv,
 						offset, ctx->overps[i]->mend,
@@ -4743,7 +4749,7 @@ static int fastrpc_send_cpuinfo_to_dsp(struct fastrpc_file *fl)
 	if (err) {
 		err = -ECHRNG;
 		ADSPRPC_ERR(
-			"invalid channel 0x%zx set for session\n",
+			"invalid channel 0x%x set for session\n",
 			cid);
 		goto bail;
 	}
@@ -5152,7 +5158,7 @@ static int fastrpc_mmap_on_dsp(struct fastrpc_file *fl, uint32_t flags,
 		if (err) {
 			err = -ECHRNG;
 			ADSPRPC_ERR(
-				"invalid channel 0x%zx set for session\n",
+				"invalid channel 0x%x set for session\n",
 				cid);
 			goto bail;
 		}
@@ -5218,7 +5224,7 @@ static int fastrpc_munmap_on_dsp_rh(struct fastrpc_file *fl, uint64_t phys,
 	if (err) {
 		err = -ECHRNG;
 		ADSPRPC_ERR(
-			"invalid channel 0x%zx set for session\n",
+			"invalid channel 0x%x set for session\n",
 			cid);
 		goto bail;
 	}
@@ -5673,7 +5679,7 @@ int fastrpc_internal_mem_map(struct fastrpc_file *fl,
 		fastrpc_mmap_add_global(map);
 bail:
 	if (err) {
-		ADSPRPC_ERR("failed to map fd %d, len 0x%x, flags %d, map %pK, err %d\n",
+		ADSPRPC_ERR("failed to map fd %d, len 0x%zx, flags %d, map %pK, err %d\n",
 			ud->m.fd, ud->m.length, ud->m.flags, map, err);
 		if (map) {
 			mutex_lock(&fl->map_mutex);
@@ -6057,7 +6063,7 @@ static int fastrpc_session_alloc_secure_memory(
 	mutex_unlock(&chan->smd_mutex);
 	if (err == -EUSERS) {
 		ADSPRPC_WARN(
-			"max concurrent sessions limit (%d) already reached on %s err %d\n",
+			"max concurrent sessions limit (%llu) already reached on %s err %d\n",
 			chan->sesscount, chan->subsys, err);
 	}
 	return err;
@@ -6279,13 +6285,13 @@ static ssize_t fastrpc_debugfs_read(struct file *filp, char __user *buffer,
 			len += scnprintf(fileinfo + len,
 				DEBUGFS_SIZE - len, "%-7s", chan->subsys);
 			len += scnprintf(fileinfo + len,
-				DEBUGFS_SIZE - len, "|%-10u",
+				DEBUGFS_SIZE - len, "|%-10llu",
 				chan->sesscount);
 			len += scnprintf(fileinfo + len,
 				DEBUGFS_SIZE - len, "|%-15d",
 				chan->subsystemstate);
 			len += scnprintf(fileinfo + len,
-				DEBUGFS_SIZE - len, "|%-9u",
+				DEBUGFS_SIZE - len, "|%-9llu",
 				chan->ssrcount);
 			for (j = 0; j < chan->sesscount; j++)
 				sess_used += chan->session[j].used;
@@ -6347,7 +6353,7 @@ static ssize_t fastrpc_debugfs_read(struct file *filp, char __user *buffer,
 		len += scnprintf(fileinfo + len, DEBUGFS_SIZE - len,
 			"%s %7s %d\n", "sessionid", ":", fl->sessionid);
 		len += scnprintf(fileinfo + len, DEBUGFS_SIZE - len,
-			"%s %8s %u\n", "ssrcount", ":", fl->ssrcount);
+			"%s %8s %llu\n", "ssrcount", ":", fl->ssrcount);
 		len += scnprintf(fileinfo + len, DEBUGFS_SIZE - len,
 			"%s %14s %d\n", "pd", ":", fl->pd);
 		len += scnprintf(fileinfo + len, DEBUGFS_SIZE - len,
@@ -6384,7 +6390,7 @@ static ssize_t fastrpc_debugfs_read(struct file *filp, char __user *buffer,
 		mutex_lock(&fl->map_mutex);
 		hlist_for_each_entry_safe(map, n, &fl->maps, hn) {
 			len += scnprintf(fileinfo + len, DEBUGFS_SIZE - len,
-				"0x%-20lX|0x%-20llX|0x%-20zu|0x%-17llX\n\n",
+				"0x%-20lX|0x%-20llX|0x%-20zu|0x%-17X\n\n",
 				map->va, map->phys,
 				map->size, map->flags);
 		}
@@ -6430,7 +6436,7 @@ static ssize_t fastrpc_debugfs_read(struct file *filp, char __user *buffer,
 		hlist_for_each_entry_safe(buf, n, &fl->cached_bufs, hn) {
 			len += scnprintf(fileinfo + len,
 				DEBUGFS_SIZE - len,
-				"0x%-17p|0x%-17llX|%-19zu|0x%-17llX\n",
+				"0x%-17p|0x%-17llX|%-19zu|0x%-17X\n",
 				buf->virt, (uint64_t)buf->phys, buf->size, buf->flags);
 		}
 
@@ -6446,7 +6452,7 @@ static ssize_t fastrpc_debugfs_read(struct file *filp, char __user *buffer,
 		hlist_for_each_entry_safe(buf, n, &fl->remote_bufs, hn_rem) {
 			len += scnprintf(fileinfo + len,
 				DEBUGFS_SIZE - len,
-				"0x%-17p|0x%-17llX|%-19zu|0x%-17llX\n",
+				"0x%-17p|0x%-17llX|%-19zu|0x%-17X\n",
 				buf->virt, (uint64_t)buf->phys, buf->size, buf->flags);
 		}
 
@@ -6824,7 +6830,7 @@ int fastrpc_get_info(struct fastrpc_file *fl, uint32_t *info)
 		mutex_unlock(&fl->apps->channel[cid].smd_mutex);
 		if (err == -EUSERS) {
 			ADSPRPC_WARN(
-				"max concurrent sessions limit (%d) already reached on %s err %d\n",
+				"max concurrent sessions limit (%llu) already reached on %s err %d\n",
 				chan->sesscount, chan->subsys, err);
 		}
 		if (err)
@@ -7982,7 +7988,7 @@ static void  fastrpc_print_debug_data(int cid)
 				count <= gmsg_log_iter; i--, count++) {
 			rsp = &chan->gmsg_log.rx_msgs[i].rsp;
 			len += scnprintf(gmsg_log_rx + len, MD_GMSG_BUFFER - len,
-					"ctx: 0x%x, retval: %d, flags: %d, early_wake_time: %d, version: %d\n",
+					"ctx: 0x%llx, retval: %d, flags: %d, early_wake_time: %d, version: %d\n",
 					rsp->ctx, rsp->retval, rsp->flags,
 					rsp->early_wake_time, rsp->version);
 		}
@@ -7993,7 +7999,7 @@ static void  fastrpc_print_debug_data(int cid)
 				i--, count++) {
 			tx_msg = &chan->gmsg_log.tx_msgs[i];
 			len += scnprintf(gmsg_log_tx + len, MD_GMSG_BUFFER - len,
-					"pid: %d, tid: %d, ctx: 0x%x, handle: 0x%x, sc: 0x%x, addr: 0x%x, size:%d\n",
+					"pid: %d, tid: %d, ctx: 0x%llx, handle: 0x%x, sc: 0x%x, addr: 0x%llx, size:%llu\n",
 					tx_msg->msg.pid,
 					tx_msg->msg.tid,
 					tx_msg->msg.invoke.header.ctx,
@@ -8089,7 +8095,7 @@ static int fastrpc_restart_notifier_cb(struct notifier_block *nb,
 			mutex_unlock(&me->channel[cid].smd_mutex);
 			ktime_get_real_ts64(&startT);
 			fastrpc_ramdump_collection(cid);
-			pr_info("adsprpc: %s: fastrpc ramdump finished in %lu (us)\n",
+			pr_info("adsprpc: %s: fastrpc ramdump finished in %lld (us)\n",
 				__func__, getnstimediff(&startT));
 		}
 		break;
@@ -8237,7 +8243,17 @@ static int fastrpc_cb_probe(struct device *dev)
 		sess->smmu.dev->dma_parms = devm_kzalloc(sess->smmu.dev,
 			sizeof(*sess->smmu.dev->dma_parms), GFP_KERNEL);
 
-	dma_set_max_seg_size(sess->smmu.dev, DMA_BIT_MASK(32));
+	/* Match the 6.12 FastRPC driver's bus limits for the SMMU CB. */
+	err = dma_set_mask(sess->smmu.dev, DMA_BIT_MASK(32));
+	if (err)
+		dev_warn(sess->smmu.dev, "32-bit DMA mask failed with %d\n",
+			 err);
+	err = dma_set_mask(sess->smmu.dev->parent, DMA_BIT_MASK(64));
+	if (err)
+		dev_warn(sess->smmu.dev, "parent 64-bit DMA mask failed with %d\n",
+			 err);
+
+	dma_set_max_seg_size(sess->smmu.dev, UINT_MAX);
 	dma_set_seg_boundary(sess->smmu.dev, (unsigned long)DMA_BIT_MASK(64));
 
 	of_property_read_u32_array(dev->of_node, "qcom,iommu-dma-addr-pool",
@@ -8324,7 +8340,8 @@ static int fastrpc_cb_probe(struct device *dev)
 		}
 		/* Map the allocated memory with fixed IOVA and is shared to remote subsystem */
 		err = iommu_map_sg(domain, frpc_gen_addr_pool[0], sgt.sgl,
-					sgt.nents, IOMMU_READ | IOMMU_WRITE | IOMMU_CACHE);
+					sgt.nents, IOMMU_READ | IOMMU_WRITE | IOMMU_CACHE,
+					GFP_KERNEL);
 		if (err < 0) {
 			ADSPRPC_ERR("iommu_map_sg failed with err %d", err);
 			goto iommu_map_bail;
@@ -8971,10 +8988,12 @@ static struct device fastrpc_bus = {
 	.init_name	= "fastrpc"
 };
 
-static int fastrpc_bus_match(struct device *dev, struct device_driver *driver)
+static int fastrpc_bus_match(struct device *dev,
+			     const struct device_driver *driver)
 {
 	struct fastrpc_apps *me = &gfa;
-	struct fastrpc_driver *frpc_driver = to_fastrpc_driver(driver);
+	struct fastrpc_driver *frpc_driver = to_fastrpc_driver(
+				(struct device_driver *)driver);
 	struct fastrpc_device *frpc_device = to_fastrpc_device(dev);
 	unsigned long irq_flags = 0;
 
@@ -9175,7 +9194,7 @@ static int __init fastrpc_device_init(void)
 				NUM_DEVICES));
 	if (err)
 		goto cdev_init_bail;
-	me->class = class_create(THIS_MODULE, "fastrpc");
+	me->class = class_create("fastrpc");
 	VERIFY(err, !IS_ERR(me->class));
 	if (err)
 		goto class_create_bail;
@@ -9251,9 +9270,9 @@ static int __init fastrpc_device_init(void)
 			}
 		}
 		if (IS_ERR_OR_NULL(me->channel[i].handle))
-			pr_warn("adsprpc: %s: SSR notifier register failed for %s with err %d\n",
-				__func__, gcinfo[i].subsys,
-				PTR_ERR(me->channel[i].handle));
+			pr_warn("adsprpc: %s: SSR notifier register failed for %s with err %ld\n",
+			__func__, gcinfo[i].subsys,
+			PTR_ERR(me->channel[i].handle));
 		else
 			pr_info("adsprpc: %s: SSR notifier registered for %s\n",
 				__func__, gcinfo[i].subsys);

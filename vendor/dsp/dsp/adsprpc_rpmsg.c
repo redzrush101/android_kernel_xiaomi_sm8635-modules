@@ -47,6 +47,13 @@ static inline int get_cid_from_rpdev(struct rpmsg_device *rpdev)
 	if (err)
 		return -ENODEV;
 
+	/* 6.12 glink can publish channels without a parent device node. */
+	if (!rpdev->dev.parent || !rpdev->dev.parent->of_node) {
+		pr_err("adsprpc: rpmsg channel %s has no parent DT node\n",
+		       dev_name(&rpdev->dev));
+		return -ENODEV;
+	}
+
 	err = of_property_read_string(rpdev->dev.parent->of_node, "label",
 					&label);
 
