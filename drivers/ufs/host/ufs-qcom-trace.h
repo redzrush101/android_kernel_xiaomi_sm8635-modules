@@ -400,7 +400,7 @@ DEFINE_EVENT(ufs_qcom_pm_template, ufs_qcom_resume,
 
 #endif /* if !defined(_TRACE_UFS_QCOM_H) || defined(TRACE_HEADER_MULTI_READ) */
 #undef TRACE_INCLUDE_PATH
-#define TRACE_INCLUDE_PATH ../../drivers/ufs/host
+#define TRACE_INCLUDE_PATH .
 #undef TRACE_INCLUDE_FILE
 #define TRACE_INCLUDE_FILE ufs-qcom-trace
 

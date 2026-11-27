@@ -1579,7 +1579,7 @@ static const char *const vsense_trigger_mirnat_groups[] = {
 	"gpio22",
 };
 
-static const struct msm_function cliffs_functions[] = {
+static const struct pinfunction cliffs_functions[] = {
 	FUNCTION(gpio),
 	FUNCTION(HOST2WLAN_SOL),
 	FUNCTION(RESOUT_GPIO_N),
