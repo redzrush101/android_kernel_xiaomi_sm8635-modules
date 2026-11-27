@@ -27,6 +27,16 @@ enum {
 	MI2S_TDM_AUXPCM_MAX,
 };
 
+/* N16T SmartPA variants, shared with the amplifier drivers. */
+enum {
+	SMARTPA_NONE = 0,
+	SMARTPA_AW882XX,
+	SMARTPA_FS19XX,
+	SMARTPA_SIA91XX,
+	SMARTPA_MAX,
+};
+int get_smartpa_type(void);
+
 /* LPAIF interface indices for DT clock ID overrides */
 enum lpaif_intf {
 	LPAIF_RXTX = 0,

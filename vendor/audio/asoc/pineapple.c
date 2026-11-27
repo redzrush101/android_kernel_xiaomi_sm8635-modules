@@ -22,6 +22,7 @@
 #include <sound/core.h>
 #include <sound/soc.h>
 #include <sound/soc-dapm.h>
+#include <linux/soc/qcom/fsa4480-i2c.h>
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
 #include <sound/info.h>
@@ -33,9 +34,13 @@
 #include "device_event.h"
 #include "asoc/msm-cdc-pinctrl.h"
 #include "asoc/wcd-mbhc-v2.h"
+#include "codecs/wcd937x/wcd937x-mbhc.h"
+#include "codecs/wcd9378/wcd9378-mbhc.h"
 #include "codecs/wcd939x/wcd939x-mbhc.h"
 #include "codecs/wsa884x/wsa884x.h"
 #include "codecs/wsa883x/wsa883x.h"
+#include "codecs/wcd937x/wcd937x.h"
+#include "codecs/wcd9378/wcd9378.h"
 #include "codecs/wcd939x/wcd939x.h"
 #include "codecs/lpass-cdc/lpass-cdc.h"
 #include <bindings/audio-codec-port-types.h>
@@ -64,6 +69,56 @@
 #define STEREO_SPEAKER  2
 #define QUAD_SPEAKER    4
 
+/* N16T/Peridot: the populated SmartPA selects the TDM backend DAI links. */
+#define PA_NAME_MAX     24
+#define SMARTPA_MAX_NUM 4
+#define MAX_NAME_LEN    40
+
+enum {
+	WCD937X_DEV_INDEX,
+	WCD939X_DEV_INDEX,
+	WCD9378_DEV_INDEX,
+};
+
+static char smartpa_num;
+static char smartpa_type[PA_NAME_MAX] = "none";
+static int probe_count;
+static int tdm_rx0_id = 6;
+static int tdm_rx1_id = 7;
+static int tdm_tx_id = 5;
+
+static const char *const smartpa_cust_name[SMARTPA_MAX] = {
+	[SMARTPA_NONE] = "none",
+	[SMARTPA_AW882XX] = "aw882xx",
+	[SMARTPA_FS19XX] = "fs19xx",
+	[SMARTPA_SIA91XX] = "sia91xx",
+};
+
+static const char *const tdm_rx_dailink_name[] = {
+	LPASS_BE_PRI_TDM_RX_0,
+	LPASS_BE_SEC_TDM_RX_0,
+	LPASS_BE_TERT_TDM_RX_0,
+	LPASS_BE_SEN_TDM_RX_0,
+	LPASS_BE_SEN_TDM_RX_0_VIRT,
+	LPASS_BE_QUAT_TDM_RX_0,
+	LPASS_BE_QUIN_TDM_RX_0,
+	LPASS_BE_QUIN_TDM_RX_0_VIRT,
+	LPASS_BE_SEP_TDM_RX_0,
+};
+
+static const char *const tdm_tx_dailink_name[] = {
+	LPASS_BE_PRI_TDM_TX_0,
+	LPASS_BE_SEC_TDM_TX_0,
+	LPASS_BE_TERT_TDM_TX_0,
+	LPASS_BE_SEN_TDM_TX_0,
+	LPASS_BE_QUAT_TDM_TX_0,
+	LPASS_BE_QUIN_TDM_TX_0,
+	LPASS_BE_SEP_TDM_TX_0,
+};
+
+static int smartpa_count;
+static struct snd_soc_dai_link_component smartpa_dails[SMARTPA_MAX_NUM];
+
 struct msm_asoc_mach_data {
 	struct snd_info_entry *codec_root;
 	struct msm_common_pdata *common_pdata;
@@ -74,6 +129,7 @@ struct msm_asoc_mach_data {
 	struct device_node *dmic67_gpio_p; /* used by pinctrl API */
 	struct pinctrl *usbc_en2_gpio_p; /* used by pinctrl API */
 	bool is_afe_config_done;
+	struct device_node *fsa_handle;
 	struct device_node *wcd_usbss_handle;
 	struct clk *lpass_audio_hw_vote;
 	int core_audio_vote_count;
@@ -83,6 +139,7 @@ struct msm_asoc_mach_data {
 	int backend_used;
 	struct prm_earpa_hw_intf_config upd_config;
 	bool dedicated_wsa2; /* used to define how wsa2 slave devices are used */
+	int wcd_used;
 };
 
 static bool is_initial_boot;
@@ -132,23 +189,28 @@ static struct wcd_mbhc_config wcd_mbhc_cfg = {
 
 static bool msm_usbc_swap_gnd_mic(struct snd_soc_component *component, bool active)
 {
-	bool ret = false;
+	int ret = 0;
 	struct snd_soc_card *card = component->card;
 	struct msm_asoc_mach_data *pdata =
 				snd_soc_card_get_drvdata(card);
 
-	if (!pdata->wcd_usbss_handle)
+	if (!pdata->fsa_handle && !pdata->wcd_usbss_handle)
 		return false;
 
+	if (pdata->fsa_handle) {
+		ret = fsa4480_switch_event(pdata->fsa_handle,
+					   FSA_MIC_GND_SWAP);
+	} else {
 #if IS_ENABLED(CONFIG_QCOM_WCD_USBSS_I2C)
-	if (wcd_mbhc_cfg.usbss_hsj_connect_enable)
-		ret = wcd_usbss_switch_update(WCD_USBSS_GND_MIC_SWAP_HSJ,
-							WCD_USBSS_CABLE_CONNECT);
-	else if (wcd_mbhc_cfg.enable_usbc_analog)
-		ret = wcd_usbss_switch_update(WCD_USBSS_GND_MIC_SWAP_AATC,
-							WCD_USBSS_CABLE_CONNECT);
+		if (wcd_mbhc_cfg.usbss_hsj_connect_enable)
+			ret = wcd_usbss_switch_update(WCD_USBSS_GND_MIC_SWAP_HSJ,
+						      WCD_USBSS_CABLE_CONNECT);
+		else if (wcd_mbhc_cfg.enable_usbc_analog)
+			ret = wcd_usbss_switch_update(WCD_USBSS_GND_MIC_SWAP_AATC,
+						      WCD_USBSS_CABLE_CONNECT);
 #endif
-	return ret;
+	}
+	return ret == 0;
 }
 
 static void msm_parse_upd_configuration(struct platform_device *pdev,
@@ -195,6 +257,7 @@ static void msm_set_upd_config(struct snd_soc_pcm_runtime *rtd)
 	u8  dev_num = 0;
 	struct snd_soc_component *component = NULL;
 	struct msm_asoc_mach_data *pdata = NULL;
+	char wcd_name[20];
 
 	if (!rtd) {
 		pr_err_ratelimited("%s: rtd is NULL\n", __func__);
@@ -227,7 +290,14 @@ static void msm_set_upd_config(struct snd_soc_pcm_runtime *rtd)
 			return;
 		}
 	} else {
-		component = snd_soc_rtdcom_lookup(rtd, WCD939X_DRV_NAME);
+		if (pdata->wcd_used == WCD937X_DEV_INDEX)
+			strscpy(wcd_name, WCD937X_DRV_NAME, sizeof(wcd_name));
+		else if (pdata->wcd_used == WCD9378_DEV_INDEX)
+			strscpy(wcd_name, WCD9378_DRV_NAME, sizeof(wcd_name));
+		else
+			strscpy(wcd_name, WCD939X_DRV_NAME, sizeof(wcd_name));
+
+		component = snd_soc_rtdcom_lookup(rtd, wcd_name);
 		if (!component) {
 			pr_err("%s component is NULL\n", __func__);
 			return;
@@ -239,6 +309,10 @@ static void msm_set_upd_config(struct snd_soc_pcm_runtime *rtd)
 			pdata->get_dev_num = wsa883x_codec_get_dev_num;
 		else
 			pdata->get_dev_num = wsa884x_codec_get_dev_num;
+	} else if (pdata->wcd_used == WCD937X_DEV_INDEX) {
+		pdata->get_dev_num = wcd937x_codec_get_dev_num;
+	} else if (pdata->wcd_used == WCD9378_DEV_INDEX) {
+		pdata->get_dev_num = wcd9378_codec_get_dev_num;
 	} else {
 		pdata->get_dev_num = wcd939x_codec_get_dev_num;
 	}
@@ -408,7 +482,7 @@ static int msm_wcn_init(struct snd_soc_pcm_runtime *rtd)
 {
 	unsigned int rx_ch[WCN_CDC_SLIM_RX_CH_MAX] = {157, 158};
 	unsigned int tx_ch[WCN_CDC_SLIM_TX_CH_MAX]  = {159, 160};
-	struct snd_soc_dai *codec_dai = asoc_rtd_to_codec(rtd, 0);
+	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
     int ret = 0;
 
 	ret = snd_soc_dai_set_channel_map(codec_dai, ARRAY_SIZE(tx_ch),
@@ -1206,6 +1280,17 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 		SND_SOC_DAILINK_REG(quin_tdm_rx_0),
 	},
 	{
+		.name = LPASS_BE_QUIN_TDM_RX_0_VIRT,
+		.stream_name = LPASS_BE_QUIN_TDM_RX_0_VIRT,
+		.playback_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		.ignore_pmdown_time = 1,
+		SND_SOC_DAILINK_REG(quin_tdm_rx_0),
+	},
+	{
 		.name = LPASS_BE_QUIN_TDM_TX_0,
 		.stream_name = LPASS_BE_QUIN_TDM_TX_0,
 		.capture_only = 1,
@@ -1218,6 +1303,17 @@ static struct snd_soc_dai_link msm_tdm_dai_links[] = {
 	{
 		.name = LPASS_BE_SEN_TDM_RX_0,
 		.stream_name = LPASS_BE_SEN_TDM_RX_0,
+		.playback_only = 1,
+		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
+			SND_SOC_DPCM_TRIGGER_POST},
+		.ops = &msm_common_be_ops,
+		.ignore_suspend = 1,
+		.ignore_pmdown_time = 1,
+		SND_SOC_DAILINK_REG(sen_tdm_rx_0),
+	},
+	{
+		.name = LPASS_BE_SEN_TDM_RX_0_VIRT,
+		.stream_name = LPASS_BE_SEN_TDM_RX_0_VIRT,
 		.playback_only = 1,
 		.trigger = {SND_SOC_DPCM_TRIGGER_POST,
 			SND_SOC_DPCM_TRIGGER_POST},
@@ -1431,6 +1527,7 @@ static int msm_snd_card_late_probe(struct snd_soc_card *card)
 	struct msm_asoc_mach_data *pdata;
 	int ret = 0;
 	void *mbhc_calibration;
+	char wcd_name[20];
 
 	pdata = snd_soc_card_get_drvdata(card);
 	if (!pdata)
@@ -1447,7 +1544,14 @@ static int msm_snd_card_late_probe(struct snd_soc_card *card)
 		return -EINVAL;
 	}
 
-	component = snd_soc_rtdcom_lookup(rtd, WCD939X_DRV_NAME);
+	if (pdata->wcd_used == WCD937X_DEV_INDEX)
+		strscpy(wcd_name, WCD937X_DRV_NAME, sizeof(wcd_name));
+	else if (pdata->wcd_used == WCD9378_DEV_INDEX)
+		strscpy(wcd_name, WCD9378_DRV_NAME, sizeof(wcd_name));
+	else
+		strscpy(wcd_name, WCD939X_DRV_NAME, sizeof(wcd_name));
+
+	component = snd_soc_rtdcom_lookup(rtd, wcd_name);
 	if (!component) {
 		pr_err("%s component is NULL\n", __func__);
 		return -EINVAL;
@@ -1464,7 +1568,19 @@ static int msm_snd_card_late_probe(struct snd_soc_card *card)
 		wcd_mbhc_cfg.usbss_hsj_connect_enable = true;
 #endif
 
-	ret = wcd939x_mbhc_hs_detect(component, &wcd_mbhc_cfg);
+	switch (pdata->wcd_used) {
+	case WCD937X_DEV_INDEX:
+		ret = wcd937x_mbhc_hs_detect(component, &wcd_mbhc_cfg);
+		break;
+	case WCD9378_DEV_INDEX:
+		ret = wcd9378_mbhc_hs_detect(component, &wcd_mbhc_cfg);
+		break;
+	case WCD939X_DEV_INDEX:
+		ret = wcd939x_mbhc_hs_detect(component, &wcd_mbhc_cfg);
+		break;
+	default:
+		return -EINVAL;
+	}
 	if (ret) {
 		dev_err(component->dev, "%s: mbhc hs detect failed, err:%d\n",
 			__func__, ret);
@@ -1966,9 +2082,19 @@ static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime *rtd)
 
 	component = snd_soc_rtdcom_lookup(rtd, WCD939X_DRV_NAME);
 	if (!component) {
-		pr_err("%s could not find component for %s\n",
-			__func__, WCD939X_DRV_NAME);
-		return -EINVAL;
+		component = snd_soc_rtdcom_lookup(rtd, WCD937X_DRV_NAME);
+		if (!component) {
+			component = snd_soc_rtdcom_lookup(rtd, WCD9378_DRV_NAME);
+			if (!component) {
+				pr_err("%s component is NULL\n", __func__);
+				return -EINVAL;
+			}
+			pdata->wcd_used = WCD9378_DEV_INDEX;
+		} else {
+			pdata->wcd_used = WCD937X_DEV_INDEX;
+		}
+	} else {
+		pdata->wcd_used = WCD939X_DEV_INDEX;
 	}
 	dapm = snd_soc_component_get_dapm(component);
 	card = component->card->snd_card;
@@ -1993,14 +2119,25 @@ static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime *rtd)
 		}
 		pdata->codec_root = entry;
 	}
-	wcd939x_info_create_codec_entry(pdata->codec_root, component);
-
-	codec_variant = wcd939x_get_codec_variant(component);
-	dev_dbg(component->dev, "%s: variant %d\n", __func__, codec_variant);
-	if (codec_variant == WCD9395)
-		ret = lpass_cdc_rx_set_fir_capability(lpass_cdc_component, true);
-	else
-		ret = lpass_cdc_rx_set_fir_capability(lpass_cdc_component, false);
+	if (pdata->wcd_used == WCD937X_DEV_INDEX) {
+		wcd937x_info_create_codec_entry(pdata->codec_root, component);
+		codec_variant = wcd937x_get_codec_variant(component);
+		dev_dbg(component->dev, "%s: variant %d\n", __func__,
+			codec_variant);
+	} else if (pdata->wcd_used == WCD9378_DEV_INDEX) {
+		wcd9378_info_create_codec_entry(pdata->codec_root, component);
+	} else {
+		wcd939x_info_create_codec_entry(pdata->codec_root, component);
+		codec_variant = wcd939x_get_codec_variant(component);
+		dev_dbg(component->dev, "%s: variant %d\n", __func__,
+			codec_variant);
+		if (codec_variant == WCD9395)
+			ret = lpass_cdc_rx_set_fir_capability(lpass_cdc_component,
+							      true);
+		else
+			ret = lpass_cdc_rx_set_fir_capability(lpass_cdc_component,
+							      false);
+	}
 
 	if (ret < 0) {
 		dev_err_ratelimited(component->dev, "%s: set fir capability failed: %d\n",
@@ -2163,11 +2300,193 @@ void msm_common_set_pdata(struct snd_soc_card *card,
 	pdata->common_pdata = common_pdata;
 }
 
+
+bool check_smartpa_type(const char *name)
+{
+	pr_debug("%s smartpa_type: %s\n", __func__, smartpa_type);
+	if (!strcmp(smartpa_type, "none") || !strcmp(smartpa_type, name))
+		return true;
+	return false;
+}
+EXPORT_SYMBOL_GPL(check_smartpa_type);
+
+int get_smartpa_type(void)
+{
+	return smartpa_num;
+}
+EXPORT_SYMBOL_GPL(get_smartpa_type);
+
+int set_smartpa_type(const char *name, unsigned int size)
+{
+	int i;
+
+	if (size > PA_NAME_MAX) {
+		pr_err("%s size[%d] > %d too large\n", __func__, size,
+		       PA_NAME_MAX);
+		return -EINVAL;
+	}
+
+	for (i = 0; i < SMARTPA_MAX; i++) {
+		if (!strncmp(name, smartpa_cust_name[i], size)) {
+			smartpa_num = i;
+			break;
+		}
+	}
+
+	if (i == SMARTPA_MAX) {
+		pr_err("%s find: %s failed\n", __func__, name);
+		return -EINVAL;
+	}
+
+	memcpy(smartpa_type, name, size);
+	smartpa_type[PA_NAME_MAX - 1] = '\0';
+	pr_info("%s smartpa_type: %s\n", __func__, smartpa_type);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(set_smartpa_type);
+
+static char *fmt_single_name(struct device *dev, int *id)
+{
+	char *found, name[MAX_NAME_LEN];
+	unsigned int id1, id2;
+
+	if (!dev_name(dev))
+		return NULL;
+
+	strscpy(name, dev_name(dev), sizeof(name));
+
+	/* are we a "%s.%d" name (platform and SPI components) */
+	found = strstr(name, dev->driver->name);
+	if (found) {
+		/* get ID */
+		if (sscanf(&found[strlen(dev->driver->name)], ".%d", id) == 1) {
+			/* discard ID from name if ID == -1 */
+			if (*id == -1)
+				found[strlen(dev->driver->name)] = '\0';
+		}
+	} else {
+		/* I2C component devices are named "bus-addr" */
+		if (sscanf(name, "%x-%x", &id1, &id2) == 2) {
+			char tmp[MAX_NAME_LEN];
+
+			/* create unique ID number from I2C addr and bus */
+			*id = ((id1 & 0xffff) << 16) + id2;
+
+			/* sanitize component name for DAI link creation */
+			snprintf(tmp, sizeof(tmp), "%s.%s", dev->driver->name,
+				 name);
+			strscpy(name, tmp, sizeof(name));
+		} else {
+			*id = 0;
+		}
+	}
+
+	return kstrdup(name, GFP_KERNEL);
+}
+
+void set_smartpa_codec(struct device *dev, const char *dai_name)
+{
+	int id;
+
+	if (!dev || !dai_name || smartpa_count >= SMARTPA_MAX_NUM) {
+		dev_err(dev, "%s dev or dai_name is NULL, or count > MAX!\n",
+			__func__);
+		return;
+	}
+
+	smartpa_dails[smartpa_count].of_node = NULL;
+	smartpa_dails[smartpa_count].name = fmt_single_name(dev, &id);
+	smartpa_dails[smartpa_count].dai_name = dai_name;
+
+	dev_info(dev, "%s smartpa_dails name:%s  dai_name:%s\n", __func__,
+		 smartpa_dails[smartpa_count].name,
+		 smartpa_dails[smartpa_count].dai_name);
+	smartpa_count++;
+}
+EXPORT_SYMBOL_GPL(set_smartpa_codec);
+
+static void smartpa_dai_link_select(void)
+{
+	struct snd_soc_dai_link *dailink = msm_tdm_dai_links;
+	int i;
+
+	if (!smartpa_count) {
+		pr_err("%s smartpa_count:%d return\n", __func__, smartpa_count);
+		return;
+	}
+
+	for (i = 0; i < ARRAY_SIZE(msm_tdm_dai_links); i++) {
+		if (!strncmp(dailink[i].name,
+			     tdm_rx_dailink_name[tdm_rx0_id],
+			     strlen(dailink[i].name)) ||
+		    !strncmp(dailink[i].name,
+			     tdm_rx_dailink_name[tdm_rx1_id],
+			     strlen(dailink[i].name)) ||
+		    !strncmp(dailink[i].name,
+			     tdm_tx_dailink_name[tdm_tx_id],
+			     strlen(dailink[i].name))) {
+			dailink[i].codecs = smartpa_dails;
+			dailink[i].num_codecs = smartpa_count;
+			pr_info("%s dailink:%s codec_name: %s codec_dai: %s\n",
+				__func__, dailink[i].name,
+				smartpa_dails[0].name,
+				smartpa_dails[0].dai_name);
+		}
+	}
+}
+
+static ssize_t smartpa_type_show(struct kobject *kobj,
+				 struct kobj_attribute *attr, char *buff)
+{
+	return sysfs_emit(buff, "%s\n", smartpa_type);
+}
+
+static struct kobj_attribute smartpa_type_attr =
+	__ATTR(smartpa_type, 0644, smartpa_type_show, NULL);
+
+static int smartpa_sysfs_init(void)
+{
+	static struct kobject *ext_debug_kobj;
+	int ret;
+
+	if (ext_debug_kobj)
+		return 0;
+
+	ext_debug_kobj = kobject_create_and_add("smartpa", kernel_kobj);
+	if (!ext_debug_kobj)
+		return -ENOMEM;
+
+	ret = sysfs_create_file(ext_debug_kobj, &smartpa_type_attr.attr);
+	if (ret)
+		pr_err("create smartpa sysfs failed. ret = %d\n", ret);
+	return ret;
+}
+
+static int msm_smartpa_of_count(const char *compatible)
+{
+	struct device_node *np;
+	int count = 0;
+
+	for_each_compatible_node(np, NULL, compatible)
+		if (of_device_is_available(np))
+			count++;
+
+	return count;
+}
+
+static int msm_smartpa_expected_count(void)
+{
+	return msm_smartpa_of_count("awinic,aw882xx_smartpa") +
+	       msm_smartpa_of_count("foursemi,fs16xx");
+}
+
 static int msm_asoc_machine_probe(struct platform_device *pdev)
 {
 	struct snd_soc_card *card = NULL;
 	struct msm_asoc_mach_data *pdata = NULL;
 	int ret = 0;
+	int expected;
 	struct clk *lpass_audio_hw_vote = NULL;
 	const struct of_device_id *match;
 
@@ -2197,6 +2516,25 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 	/* Check if WSA2 Backends were used for dedicated usecase */
 	pdata->dedicated_wsa2 = of_find_property(pdev->dev.of_node,
 				"qcom,dedicated-wsa2", NULL);
+
+	/*
+	 * The 6.1 machine driver relied on module load order to have every
+	 * SmartPA registered before the card was built.  The generated
+	 * vendor_dlkm load list resolves machine_dlkm first, so wait until
+	 * all populated amplifiers have registered.
+	 */
+	expected = msm_smartpa_expected_count();
+	if (smartpa_count < expected) {
+		dev_dbg(&pdev->dev, "%s: waiting for SmartPA %d/%d\n",
+			__func__, smartpa_count, expected);
+		return -EPROBE_DEFER;
+	}
+
+	if (!probe_count) {
+		smartpa_dai_link_select();
+		smartpa_sysfs_init();
+	}
+	probe_count++;
 
 	card = populate_snd_card_dailinks(&pdev->dev, pdata->wsa_max_devs);
 	if (!card) {
@@ -2255,8 +2593,15 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 	dev_info(&pdev->dev, "%s: Sound card %s registered\n",
 		 __func__, card->name);
 
-	if (wcd_mbhc_cfg.enable_usbc_analog)
+	if (wcd_mbhc_cfg.enable_usbc_analog ||
+	    wcd_mbhc_cfg.usbss_hsj_connect_enable)
 		wcd_mbhc_cfg.swap_gnd_mic = msm_usbc_swap_gnd_mic;
+
+	pdata->fsa_handle = of_parse_phandle(pdev->dev.of_node,
+					"fsa4480-i2c-handle", 0);
+	if (!pdata->fsa_handle)
+		dev_dbg(&pdev->dev, "property %s not detected in node %s\n",
+			"fsa4480-i2c-handle", pdev->dev.of_node->full_name);
 
 	pdata->wcd_usbss_handle = of_parse_phandle(pdev->dev.of_node,
 					"wcd939x-i2c-handle", 0);
@@ -2316,7 +2661,7 @@ err:
 	return ret;
 }
 
-static int msm_asoc_machine_remove(struct platform_device *pdev)
+static void msm_asoc_machine_remove(struct platform_device *pdev)
 {
 	struct snd_soc_card *card = platform_get_drvdata(pdev);
 	struct msm_asoc_mach_data *pdata = NULL;
@@ -2331,8 +2676,6 @@ static int msm_asoc_machine_remove(struct platform_device *pdev)
 	msm_common_snd_deinit(common_pdata);
 	snd_event_master_deregister(&pdev->dev);
 	snd_soc_unregister_card(card);
-
-	return 0;
 }
 
 static struct platform_driver pineapple_asoc_machine_driver = {
