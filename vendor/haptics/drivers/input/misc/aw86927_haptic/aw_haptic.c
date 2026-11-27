@@ -37,6 +37,7 @@
 #include <linux/delay.h>
 
 #include <linux/device.h>
+#include <linux/pinctrl/consumer.h>
 
 #include <linux/firmware.h>
 
@@ -873,9 +874,7 @@ static int awinic_parse_dt(struct awinic *awinic, struct device *dev,
 
  ******************************************************/
 
-static int awinic_i2c_probe(struct i2c_client *i2c,
-
-			    const struct i2c_device_id *id)
+static int awinic_i2c_probe(struct i2c_client *i2c)
 
 {
 	struct awinic *awinic;
@@ -1018,7 +1017,7 @@ static int awinic_i2c_probe(struct i2c_client *i2c,
 	if (gpio_is_valid(awinic->irq_gpio)) {
 		ret = devm_gpio_request_one(&i2c->dev, awinic->irq_gpio,
 
-					    GPIOF_DIR_IN, "awinic_int");
+					    GPIOD_IN, "awinic_int");
 
 		if (ret) {
 			aw_err("%s: int request failed\n", __func__);

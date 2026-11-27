@@ -28,6 +28,8 @@
 #include <linux/vmalloc.h>
 #include <linux/pm_qos.h>
 #include <linux/mm.h>
+#include <linux/mman.h>
+#include <linux/page_size_compat.h>
 #include <sound/core.h>
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
