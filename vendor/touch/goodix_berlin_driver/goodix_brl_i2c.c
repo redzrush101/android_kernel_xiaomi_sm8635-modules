@@ -172,8 +172,7 @@ static const struct of_device_id i2c_matchs[] = {
 MODULE_DEVICE_TABLE(of, i2c_matchs);
 #endif
 
-static int goodix_i2c_probe(struct i2c_client *client,
-	const struct i2c_device_id *dev_id)
+static int goodix_i2c_probe(struct i2c_client *client)
 {
 	int ret = 0;
 
