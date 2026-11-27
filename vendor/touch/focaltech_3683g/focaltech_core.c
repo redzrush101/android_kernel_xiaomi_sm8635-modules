@@ -2109,13 +2109,13 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
 	}
 
 	/* reset, irq gpio info */
-	pdata->reset_gpio = of_get_named_gpio_flags(
-		np, "focaltech,reset-gpio", 0, &pdata->reset_gpio_flags);
+	pdata->reset_gpio_flags = 0;
+	pdata->reset_gpio = of_get_named_gpio(np, "focaltech,reset-gpio", 0);
 	if (pdata->reset_gpio < 0)
 		FTS_ERROR("Unable to get reset_gpio");
 
-	pdata->irq_gpio = of_get_named_gpio_flags(np, "focaltech,irq-gpio", 0,
-						  &pdata->irq_gpio_flags);
+	pdata->irq_gpio_flags = 0;
+	pdata->irq_gpio = of_get_named_gpio(np, "focaltech,irq-gpio", 0);
 	if (pdata->irq_gpio < 0)
 		FTS_ERROR("Unable to get irq_gpio");
 
@@ -2446,7 +2446,7 @@ static int fts_notifier_callback_init(struct fts_ts_data *ts_data)
 			fts_panel_notifier_callback, ts_data);
 		ts_data->notifier_cookie = cookie;
 		if (!cookie)
-			FTS_ERROR("[DRM]panel_notifier_register fail: %d",
+			FTS_ERROR("[DRM]panel_notifier_register fail: %px",
 				  cookie);
 	}
 #else
