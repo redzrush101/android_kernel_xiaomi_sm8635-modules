@@ -1645,6 +1645,7 @@ int mem_buf_msgq_alloc(struct device *dev)
 		.msgq_ops = &msgq_ops,
 	};
 	int ret, i, count;
+	bool legacy_msgq;
 	const char *name;
 
 	/* No msgq if neither a consumer nor a supplier */
@@ -1657,7 +1658,9 @@ int mem_buf_msgq_alloc(struct device *dev)
 		return -EINVAL;
 	}
 
-	count = of_property_count_strings(dev->of_node, "qcom,msgq-names");
+	legacy_msgq = !of_find_property(dev->of_node, "qcom,msgq-names", NULL);
+	count = legacy_msgq ? 1 :
+		of_property_count_strings(dev->of_node, "qcom,msgq-names");
 	if (count < 0) {
 		dev_err(dev, "Invalid qcom,msgq-names property %d\n", count);
 		ret = count;
@@ -1672,9 +1675,13 @@ int mem_buf_msgq_alloc(struct device *dev)
 	num_msgqs = count;
 
 	for (i = 0; i < num_msgqs; i++) {
-		ret = of_property_read_string_index(dev->of_node, "qcom,msgq-names", i, &name);
-		if (ret)
-			goto err_msgq_register;
+		if (legacy_msgq)
+			name = "trusted_vm";
+		else {
+			ret = of_property_read_string_index(dev->of_node, "qcom,msgq-names", i, &name);
+			if (ret)
+				goto err_msgq_register;
+		}
 
 		msgqs[i] = mem_buf_msgq_register(name, &info);
 		if (IS_ERR(msgqs[i])) {
