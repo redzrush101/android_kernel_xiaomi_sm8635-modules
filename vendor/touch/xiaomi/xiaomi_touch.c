@@ -18,6 +18,7 @@
 #include <linux/slab.h>
 #include <linux/soc/qcom/panel_event_notifier.h>
 #include <linux/string.h>
+#include <linux/version.h>
 #include <linux/uaccess.h>
 #include <linux/workqueue.h>
 
@@ -726,7 +727,11 @@ static int __init xiaomi_touch_init(void)
 		goto misc_register_err;
 	}
 
+#if KERNEL_VERSION(6, 3, 0) <= LINUX_VERSION_CODE
+	touch_class = class_create("touch");
+#else
 	touch_class = class_create(THIS_MODULE, "touch");
+#endif
 	if (IS_ERR(touch_class)) {
 		pr_err("failed to create class\n");
 		goto class_create_err;
