@@ -103,6 +103,7 @@ struct adsp_data {
 	bool uses_elf64;
 	bool auto_boot;
 	bool decrypt_shutdown;
+	bool assign_global_sync_mem;
 
 	char **proxy_pd_names;
 
@@ -205,6 +206,8 @@ struct qcom_adsp {
 	bool check_status;
 	bool ready_irq;
 	bool crash_irq;
+	bool assign_global_sync_mem;
+	bool global_sync_mem_assigned;
 	bool rproc_ddr_set_icc_low_svs;
 	unsigned int rproc_ddr_lowsvs_icc_bw;
 };
@@ -787,6 +790,51 @@ static void adsp_attach_subdev_coredump_segments(struct qcom_adsp *adsp)
 	}
 }
 
+/* Share the legacy global sync region between HLOS and the CDSP. */
+static int setup_global_sync_mem(struct qcom_adsp *adsp)
+{
+	struct qcom_scm_vmperm newvm[2];
+	struct device_node *node;
+	struct resource res;
+	phys_addr_t mem_phys;
+	u64 curr_perm;
+	u64 mem_size;
+	int ret;
+
+	curr_perm = BIT(QCOM_SCM_VMID_HLOS);
+	newvm[0].vmid = QCOM_SCM_VMID_HLOS;
+	newvm[0].perm = QCOM_SCM_PERM_RW;
+	newvm[1].vmid = QCOM_SCM_VMID_CDSP;
+	newvm[1].perm = QCOM_SCM_PERM_RW;
+
+	node = of_parse_phandle(adsp->dev->of_node, "global-sync-mem-reg", 0);
+	if (!node) {
+		dev_err(adsp->dev, "global sync mem region is missing\n");
+		return -EINVAL;
+	}
+
+	ret = of_address_to_resource(node, 0, &res);
+	of_node_put(node);
+	if (ret) {
+		dev_err(adsp->dev,
+			"address to resource failed for global sync mem\n");
+		return ret;
+	}
+
+	mem_phys = res.start;
+	mem_size = resource_size(&res);
+	ret = qcom_scm_assign_mem(mem_phys, mem_size, &curr_perm, newvm,
+				  ARRAY_SIZE(newvm));
+	if (ret) {
+		dev_err(adsp->dev, "hyp assign for global sync mem failed\n");
+		return ret;
+	}
+
+	adsp->global_sync_mem_assigned = true;
+
+	return 0;
+}
+
 static int adsp_start(struct rproc *rproc)
 {
 	struct qcom_adsp *adsp = rproc->priv;
@@ -805,6 +853,12 @@ static int adsp_start(struct rproc *rproc)
 	ret = qcom_q6v5_prepare(&adsp->q6v5);
 	if (ret)
 		goto exit_start;
+
+	if (adsp->assign_global_sync_mem && !adsp->global_sync_mem_assigned) {
+		ret = setup_global_sync_mem(adsp);
+		if (ret)
+			goto disable_irqs;
+	}
 
 	if (!adsp->region_assign_shared ||
 			(adsp->region_assign_shared && !adsp->region_assigned)) {
@@ -2133,6 +2187,7 @@ static int adsp_probe(struct platform_device *pdev)
 	adsp->smem_host_id = desc->smem_host_id;
 	adsp->decrypt_shutdown = desc->decrypt_shutdown;
 	adsp->both_dumps = desc->both_dumps;
+	adsp->assign_global_sync_mem = desc->assign_global_sync_mem;
 	adsp->region_assign_idx = desc->region_assign_idx;
 	adsp->region_assign_count = min_t(int, MAX_ASSIGN_COUNT, desc->region_assign_count);
 	adsp->region_assign_vmid = desc->region_assign_vmid;
@@ -2845,6 +2900,25 @@ static const struct adsp_data cliffs_adsp_resource = {
 	.load_state = "adsp",
 	.ssctl_id = 0x14,
 	.smem_host_id = 2,
+};
+
+static const struct adsp_data cliffs_cdsp_resource = {
+	.crash_reason_smem = 601,
+	.firmware_name = "cdsp.mdt",
+	.dtb_firmware_name = "cdsp_dtb.mdt",
+	.pas_id = 18,
+	.dtb_pas_id = 0x25,
+	.minidump_id = 7,
+	.uses_elf64 = true,
+	/* cdsp-loader controls the boot order, matching the stock kernel. */
+	.auto_boot = false,
+	/* The stock 6.1 driver hands this region to HLOS and the CDSP. */
+	.assign_global_sync_mem = true,
+	.ssr_name = "cdsp",
+	.sysmon_name = "cdsp",
+	.load_state = "cdsp",
+	.ssctl_id = 0x17,
+	.smem_host_id = 5,
 };
 
 static const struct adsp_data sun_adsp_resource = {
@@ -3828,6 +3902,7 @@ static const struct of_device_id adsp_of_match[] = {
 	{ .compatible = "qcom,pineapple-cdsp-pas", .data = &pineapple_cdsp_resource},
 	{ .compatible = "qcom,pineapple-modem-pas", .data = &pineapple_mpss_resource},
 	{ .compatible = "qcom,cliffs-adsp-pas", .data = &cliffs_adsp_resource },
+	{ .compatible = "qcom,cliffs-cdsp-pas", .data = &cliffs_cdsp_resource },
 	{ .compatible = "qcom,sun-adsp-pas", .data = &sun_adsp_resource},
 	{ .compatible = "qcom,sun-cdsp-pas", .data = &sun_cdsp_resource},
 	{ .compatible = "qcom,sun-modem-pas", .data = &sun_mpss_resource},
