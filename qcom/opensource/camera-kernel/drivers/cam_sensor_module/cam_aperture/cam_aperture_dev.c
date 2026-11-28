@@ -155,7 +155,7 @@ static int cam_aperture_init_subdev(struct cam_aperture_ctrl_t *a_ctrl)
 		&cam_aperture_internal_ops;
 	a_ctrl->v4l2_dev_str.ops =
 		&cam_aperture_subdev_ops;
-	strlcpy(a_ctrl->device_name, CAMX_APERTURE_DEV_NAME,
+	strscpy(a_ctrl->device_name, CAMX_APERTURE_DEV_NAME,
 		sizeof(a_ctrl->device_name));
 	a_ctrl->v4l2_dev_str.name =
 		a_ctrl->device_name;
@@ -306,14 +306,12 @@ const static struct component_ops cam_aperture_i2c_component_ops = {
 	.unbind = cam_aperture_i2c_component_unbind,
 };
 
-static int32_t cam_aperture_driver_i2c_probe(struct i2c_client *client,
-	const struct i2c_device_id *id)
+static int32_t cam_aperture_driver_i2c_probe(struct i2c_client *client)
 {
 	int rc = 0;
 
-	if (client == NULL || id == NULL) {
-		CAM_ERR(CAM_APERTURE, "Invalid Args client: %pK id: %pK",
-			client, id);
+	if (client == NULL) {
+		CAM_ERR(CAM_APERTURE, "Invalid Args client: %pK", client);
 		return -EINVAL;
 	}
 
@@ -508,11 +506,10 @@ const static struct component_ops cam_aperture_platform_component_ops = {
 	.unbind = cam_aperture_platform_component_unbind,
 };
 
-static int32_t cam_aperture_platform_remove(
+static void cam_aperture_platform_remove(
 	struct platform_device *pdev)
 {
 	component_del(&pdev->dev, &cam_aperture_platform_component_ops);
-	return 0;
 }
 
 static const struct of_device_id cam_aperture_driver_dt_match[] = {

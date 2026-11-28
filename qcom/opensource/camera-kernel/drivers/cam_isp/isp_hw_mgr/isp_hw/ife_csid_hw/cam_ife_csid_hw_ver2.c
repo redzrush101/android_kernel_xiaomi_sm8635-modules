@@ -4,6 +4,7 @@
  * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/vmalloc.h>
 #include <linux/iopoll.h>
 #include <linux/slab.h>
 
@@ -27,6 +28,7 @@
 #include "cam_common_util.h"
 #include "cam_subdev.h"
 #include "cam_compat.h"
+#include <linux/vmalloc.h>
 
 /* CSIPHY TPG VC/DT values */
 #define CAM_IFE_CPHY_TPG_VC_VAL                         0x0
@@ -57,7 +59,7 @@
 /* Max sensor switch out of sync threshold */
 #define CAM_IFE_CSID_MAX_OUT_OF_SYNC_ERR_COUNT         3
 
-#define CAM_CSID_IRQ_CTRL_NAME_LEN                     10
+#define CAM_CSID_IRQ_CTRL_NAME_LEN                     32
 
 static void cam_ife_csid_ver2_print_debug_reg_status(
 	struct cam_ife_csid_ver2_hw *csid_hw,
@@ -1387,7 +1389,7 @@ static int cam_ife_csid_ver2_rx_err_bottom_half(
 		for (i = 0; i < 4; i++) {
 			/* NOTE: Hardware specific bits */
 			if (irq_status & (IFE_CSID_VER2_RX_LANE0_FIFO_OVERFLOW << i)) {
-				tmp_len += scnprintf(tmp_buf + tmp_len, 10 - tmp_len, " %d", i);
+				tmp_len += scnprintf(tmp_buf + tmp_len, 10 - tmp_len, " %zu", i);
 				lane_overflow = true;
 			}
 		}

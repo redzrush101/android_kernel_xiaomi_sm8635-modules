@@ -28,6 +28,7 @@
 #include "ope_dev_intf.h"
 #include "ope_bus_rd.h"
 #include "cam_common_util.h"
+#include <linux/vmalloc.h>
 
 static struct ope_bus_rd *bus_rd;
 

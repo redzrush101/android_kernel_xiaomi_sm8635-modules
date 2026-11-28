@@ -7,6 +7,7 @@
 #ifndef _HFI_DEFS_H_
 #define _HFI_DEFS_H_
 
+#include <linux/stddef.h>
 #include <linux/types.h>
 
 /*
@@ -411,7 +412,10 @@ struct hfi_cmd_prop {
 	uint32_t size;
 	uint32_t pkt_type;
 	uint32_t num_prop;
-	uint32_t prop_data[1];
+	union {
+		uint32_t prop_data[1];
+		__DECLARE_FLEX_ARRAY(uint32_t, prop_data_flex);
+	};
 } __packed;
 
 /**
@@ -504,7 +508,10 @@ struct hfi_sys_support {
  */
 struct hfi_supported_prop {
 	uint32_t num_prop;
-	uint32_t prop_data[1];
+	union {
+		uint32_t prop_data[1];
+		__DECLARE_FLEX_ARRAY(uint32_t, prop_data_flex);
+	};
 } __packed;
 
 /**
@@ -553,7 +560,10 @@ struct hfi_msg_init_done {
 	uint32_t pkt_type;
 	uint32_t err_type;
 	uint32_t num_prop;
-	uint32_t prop_data[1];
+	union {
+		uint32_t prop_data[1];
+		__DECLARE_FLEX_ARRAY(uint32_t, prop_data_flex);
+	};
 } __packed;
 
 /**
@@ -581,7 +591,10 @@ struct hfi_msg_prop {
 	uint32_t size;
 	uint32_t pkt_type;
 	uint32_t num_prop;
-	uint32_t prop_data[1];
+	union {
+		uint32_t prop_data[1];
+		__DECLARE_FLEX_ARRAY(uint32_t, prop_data_flex);
+	};
 } __packed;
 
 /**

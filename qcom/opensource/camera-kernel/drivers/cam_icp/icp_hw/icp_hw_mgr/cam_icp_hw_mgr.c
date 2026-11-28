@@ -1728,10 +1728,10 @@ static int cam_icp_mgr_device_resume(struct cam_icp_hw_mgr *hw_mgr,
 	case CAM_ICP_DEV_IPE:
 		fallthrough;
 	case CAM_ICP_DEV_BPS:
-		dbg_prop->prop_data[0] = HFI_PROP_SYS_IPEBPS_PC;
+		dbg_prop->prop_data_flex[0] = HFI_PROP_SYS_IPEBPS_PC;
 		break;
 	case CAM_ICP_DEV_OFE:
-		dbg_prop->prop_data[0] = HFI_PROP_SYS_OFE_PC;
+		dbg_prop->prop_data_flex[0] = HFI_PROP_SYS_OFE_PC;
 		break;
 	default:
 		CAM_ERR(CAM_ICP, "%s Invalid hw dev type: %u",
@@ -1740,8 +1740,8 @@ static int cam_icp_mgr_device_resume(struct cam_icp_hw_mgr *hw_mgr,
 		goto free_dbg_prop;
 	}
 
-	dbg_prop->prop_data[1] = hw_mgr->dev_pc_flag;
-	dbg_prop->prop_data[2] = core_info_mask;
+	dbg_prop->prop_data_flex[1] = hw_mgr->dev_pc_flag;
+	dbg_prop->prop_data_flex[2] = core_info_mask;
 
 	hfi_write_cmd(hw_mgr->hfi_handle, dbg_prop);
 
@@ -3013,7 +3013,7 @@ static int cam_icp_mgr_process_feature_property_ack(
 
 	CAM_DBG(CAM_ICP, "[%s] received num_props: %d", hw_mgr->hw_mgr_name,
 							init_done_ptr->num_prop);
-	property_data_ptr = &init_done_ptr->prop_data[0];
+	property_data_ptr = &init_done_ptr->prop_data_flex[0];
 	for (uint8_t i = 0; i < init_done_ptr->num_prop; i++) {
 		/*
 		 * ICP FW issues 1 property (HFI_PROP_SYS_SUPPORTED) by default.
@@ -4828,9 +4828,9 @@ static int cam_icp_mgr_send_memory_region_info(
 	set_prop->size = payload_size;
 	set_prop->pkt_type = HFI_CMD_SYS_SET_PROPERTY;
 	set_prop->num_prop = 1;
-	set_prop->prop_data[0] = HFI_PROP_SYS_MEM_REGIONS;
+	set_prop->prop_data_flex[0] = HFI_PROP_SYS_MEM_REGIONS;
 
-	region_info = (struct hfi_cmd_config_mem_regions *)&set_prop->prop_data[1];
+	region_info = (struct hfi_cmd_config_mem_regions *)&set_prop->prop_data_flex[1];
 	if (hw_mgr->synx_signaling_en) {
 		/* Update synx global mem */
 		region_info->region_info[region_info->num_valid_regions].region_id =
@@ -7433,24 +7433,27 @@ static int cam_icp_mgr_acquire_hw(void *hw_mgr_priv, void *acquire_hw_args)
 		ctx_data->icp_dev_acquire_info->in_res.height,
 		ctx_data->icp_dev_acquire_info->in_res.fps);
 
+	struct cam_icp_res_info *out_res =
+		(struct cam_icp_res_info *)ctx_data->icp_dev_acquire_info->out_res;
+
 	if (ctx_data->icp_dev_acquire_info->num_out_res > 0) {
 		CAM_TRACE(CAM_ICP,
 			"%s: Acquired, out_res[0] : format=%d, widht=%d, height=%d, fps=%d",
 			ctx_data->ctx_id_string,
-			ctx_data->icp_dev_acquire_info->out_res[0].format,
-			ctx_data->icp_dev_acquire_info->out_res[0].width,
-			ctx_data->icp_dev_acquire_info->out_res[0].height,
-			ctx_data->icp_dev_acquire_info->out_res[0].fps);
+			out_res[0].format,
+			out_res[0].width,
+			out_res[0].height,
+			out_res[0].fps);
 	}
 
 	if (ctx_data->icp_dev_acquire_info->num_out_res > 1) {
 		CAM_TRACE(CAM_ICP,
 			"%s: Acquired, out_res[1] : format=%d, widht=%d, height=%d, fps=%d",
 			ctx_data->ctx_id_string,
-			ctx_data->icp_dev_acquire_info->out_res[1].format,
-			ctx_data->icp_dev_acquire_info->out_res[1].width,
-			ctx_data->icp_dev_acquire_info->out_res[1].height,
-			ctx_data->icp_dev_acquire_info->out_res[1].fps);
+			out_res[1].format,
+			out_res[1].width,
+			out_res[1].height,
+			out_res[1].fps);
 	}
 
 	return 0;

@@ -27,6 +27,7 @@
 #include "ope_dev_intf.h"
 #include "ope_bus_wr.h"
 #include "cam_cdm_util.h"
+#include <linux/vmalloc.h>
 
 static struct ope_bus_wr *wr_info;
 

@@ -513,7 +513,7 @@ int32_t cam_aperture_publish_dev_info(struct cam_req_mgr_device_info *info)
 	}
 
 	info->dev_id = CAM_REQ_MGR_DEVICE_APERTURE;
-	strlcpy(info->name, CAM_APERTURE_NAME, sizeof(info->name));
+	strscpy(info->name, CAM_APERTURE_NAME, sizeof(info->name));
 	info->p_delay = 1;
 	info->trigger = CAM_TRIGGER_POINT_SOF;
 

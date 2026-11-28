@@ -5,18 +5,19 @@
  */
 
 #include <linux/interconnect.h>
+#include <linux/of_platform.h>
 #include <dt-bindings/interconnect/qcom,icc.h>
 #include "cam_soc_bus.h"
 
 static inline struct icc_path *cam_wrapper_icc_get(struct device *dev,
-	const int src_id, const int dst_id)
+	const char *name)
 {
 	if (debug_bypass_drivers & CAM_BYPASS_ICC) {
-		CAM_WARN(CAM_UTIL, "Bypass icc get for %d %d", src_id, dst_id);
+		CAM_WARN(CAM_UTIL, "Bypass icc get for %s", name);
 		return (struct icc_path *)BYPASS_VALUE;
 	}
 
-	return icc_get(dev, src_id, dst_id);
+	return of_icc_get(dev, name);
 }
 
 static inline void cam_wrapper_icc_put(struct icc_path *path)
@@ -58,6 +59,7 @@ static inline void cam_wrapper_icc_set_tag(struct icc_path *path,
  */
 struct cam_soc_bus_client_data {
 	struct icc_path *icc_data[CAM_SOC_BUS_PATH_DATA_MAX];
+	struct platform_device *icc_pdev;
 };
 
 const char *cam_soc_bus_path_data_to_str(enum cam_soc_bus_path_data bus_path_data)
@@ -136,12 +138,21 @@ end:
 
 }
 
+static void cam_icc_pdev_release(void *data)
+{
+	struct platform_device *pdev = data;
+
+	of_platform_device_destroy(&pdev->dev, NULL);
+}
+
 int cam_soc_bus_client_register(struct platform_device *pdev,
 	struct device_node *dev_node, void **client,
 	struct cam_soc_bus_client_common_data *common_data)
 {
 	struct cam_soc_bus_client *bus_client = NULL;
 	struct cam_soc_bus_client_data *bus_client_data = NULL;
+	struct device *icc_dev = &pdev->dev;
+	struct platform_device *icc_pdev = NULL;
 	int rc = 0;
 
 	bus_client = kzalloc(sizeof(struct cam_soc_bus_client), GFP_KERNEL);
@@ -163,28 +174,67 @@ int cam_soc_bus_client_register(struct platform_device *pdev,
 
 	bus_client->client_data = bus_client_data;
 	bus_client->common_data = common_data;
+
+	/*
+	 * cam_ahb lives on the CPAS parent node. The named cam_* AXI ports
+	 * live under qcom,axi-port-mnoc, so give each path a transient
+	 * consumer device for that node and drop it after icc_put().
+	 */
+	if (dev_node && dev_node != pdev->dev.of_node) {
+		icc_pdev = of_find_device_by_node(dev_node);
+		if (icc_pdev) {
+			/* Shared owned device: take a client ref, drop lookup ref. */
+			get_device(&icc_pdev->dev);
+			put_device(&icc_pdev->dev);
+		} else {
+			icc_pdev = of_platform_device_create(dev_node, NULL,
+				pdev->dev.parent);
+			if (!icc_pdev) {
+				CAM_ERR(CAM_UTIL,
+					"Failed to create ICC consumer for %s",
+					common_data->name);
+				rc = -ENODEV;
+				goto error;
+			}
+			rc = devm_add_action_or_reset(&pdev->dev,
+				cam_icc_pdev_release, icc_pdev);
+			if (rc) {
+				CAM_ERR(CAM_UTIL,
+					"Failed to own ICC consumer for %s: %d",
+					common_data->name, rc);
+				icc_pdev = NULL;
+				goto error;
+			}
+			get_device(&icc_pdev->dev);
+		}
+		icc_dev = &icc_pdev->dev;
+	}
+	bus_client_data->icc_pdev = icc_pdev;
+
 	if (bus_client->common_data->is_drv_port) {
 		bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_HIGH] =
-			cam_wrapper_icc_get(&pdev->dev,
-			bus_client->common_data->src_id, bus_client->common_data->dst_id);
+			cam_wrapper_icc_get(icc_dev, bus_client->common_data->name);
 		if (IS_ERR_OR_NULL(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_HIGH])) {
 			CAM_ERR(CAM_UTIL,
 				"Failed to register DRV bus client Bus Client=[%s] : src=%d, dst=%d bus_path:%d",
 				bus_client->common_data->src_id, bus_client->common_data->dst_id,
 				CAM_SOC_BUS_PATH_DATA_DRV_HIGH);
-			rc = -EINVAL;
+			rc = IS_ERR(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_HIGH]) ?
+				PTR_ERR(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_HIGH]) :
+				-ENODEV;
 			goto error;
 		}
 
 		bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_LOW] =
-		cam_wrapper_icc_get(&pdev->dev,
-			bus_client->common_data->src_id, bus_client->common_data->dst_id);
+		cam_wrapper_icc_get(icc_dev, bus_client->common_data->name);
 		if (IS_ERR_OR_NULL(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_LOW])) {
 			CAM_ERR(CAM_UTIL,
 				"Failed to register DRV bus client Bus Client=[%s] : src=%d, dst=%d bus_path:%d",
 				bus_client->common_data->src_id, bus_client->common_data->dst_id,
 				CAM_SOC_BUS_PATH_DATA_DRV_LOW);
-			rc = -EINVAL;
+			rc = IS_ERR(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_LOW]) ?
+				PTR_ERR(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_DRV_LOW]) :
+				-ENODEV;
 			goto error;
 		}
 
@@ -213,11 +263,12 @@ int cam_soc_bus_client_register(struct platform_device *pdev,
 		}
 	} else {
 		bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_HLOS] =
-			cam_wrapper_icc_get(&pdev->dev,
-			bus_client->common_data->src_id, bus_client->common_data->dst_id);
+			cam_wrapper_icc_get(icc_dev, bus_client->common_data->name);
 		if (IS_ERR_OR_NULL(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_HLOS])) {
 			CAM_ERR(CAM_UTIL, "failed to register HLOS bus client");
-			rc = -EINVAL;
+			rc = IS_ERR(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_HLOS]) ?
+				PTR_ERR(bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_HLOS]) :
+				-ENODEV;
 			goto error;
 		}
 
@@ -249,6 +300,8 @@ fail_unregister_client:
 	}
 
 error:
+	if (bus_client_data && bus_client_data->icc_pdev)
+		put_device(&bus_client_data->icc_pdev->dev);
 	kfree(bus_client_data);
 	bus_client->client_data = NULL;
 	kfree(bus_client);
@@ -273,6 +326,11 @@ void cam_soc_bus_client_unregister(void **client)
 	} else {
 		cam_wrapper_icc_put(
 			bus_client_data->icc_data[CAM_SOC_BUS_PATH_DATA_HLOS]);
+	}
+
+	if (bus_client_data->icc_pdev) {
+		put_device(&bus_client_data->icc_pdev->dev);
+		bus_client_data->icc_pdev = NULL;
 	}
 
 	kfree(bus_client_data);

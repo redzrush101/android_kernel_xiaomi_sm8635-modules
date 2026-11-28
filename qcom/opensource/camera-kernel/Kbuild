@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+CAMERA_KERNEL_ROOT ?= $(src)
+PERIDOT_SOC ?= $(abspath $(CAMERA_KERNEL_ROOT)/../../..)
+LINUXINCLUDE := -I$(PERIDOT_SOC)/include -I$(PERIDOT_SOC)/include/uapi $(LINUXINCLUDE)
 ifeq ($(CONFIG_QCOM_CAMERA_DEBUG), y)
 $(info "CAMERA_KERNEL_ROOT is: $(CAMERA_KERNEL_ROOT)")
 $(info "KERNEL_ROOT is: $(KERNEL_ROOT)")
@@ -85,13 +88,15 @@ LINUXINCLUDE +=                                 \
 	-I$(CAMERA_KERNEL_ROOT)/include/uapi/camera \
 	-I$(CAMERA_KERNEL_ROOT)/
 # Optional include directories
-SYNXVENDORDIR=$(CAMERA_KERNEL_ROOT)/../synx-kernel
+SYNXVENDORDIR ?= $(PERIDOT_SOC)/vendor/synx
 ccflags-$(CONFIG_MSM_GLOBAL_SYNX) += -I$(KERNEL_ROOT)/drivers/media/platform/msm/synx
 ccflags-$(CONFIG_TARGET_SYNX_ENABLE) += -I$(SYNXVENDORDIR)/include/uapi/synx/media
 ccflags-$(CONFIG_TARGET_SYNX_ENABLE) += -I$(SYNXVENDORDIR)/msm/synx
 ccflags-$(CONFIG_TARGET_SYNX_ENABLE) += -DCONFIG_TARGET_SYNX_ENABLE=1
-ccflags-y += -I$(CAMERA_KERNEL_ROOT)/../securemsm-kernel/
-ccflags-y += -I$(CAMERA_KERNEL_ROOT)/../securemsm-kernel/include/
+ccflags-y += -I$(PERIDOT_SOC)/vendor/securemsm/
+ccflags-y += -I$(PERIDOT_SOC)/vendor/securemsm/include/
+ccflags-y += -I$(CAMERA_KERNEL_ROOT)/drivers/cam_cdm
+ccflags-y += -include $(PERIDOT_SOC)/peridot-config.h
 
 # After creating lists, add content of 'ccflags-m' variable to 'ccflags-y' one.
 ccflags-y += ${ccflags-m}

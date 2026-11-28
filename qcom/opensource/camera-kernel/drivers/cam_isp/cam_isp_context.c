@@ -232,7 +232,7 @@ static int __cam_isp_ctx_print_event_record(struct cam_isp_context *ctx_isp)
 			}
 			if (record->event_type != CAM_ISP_CTX_EVENT_SHUTTER)
 				len += scnprintf(buf + len, CAM_ISP_CONTEXT_DBG_BUF_LEN - len,
-					"%llu[%lld:%06lld] ", record->req_id, ts.tv_sec,
+					"%llu[%lld:%06ld] ", record->req_id, ts.tv_sec,
 					ts.tv_nsec / NSEC_PER_USEC);
 			else
 				/*
@@ -240,7 +240,7 @@ static int __cam_isp_ctx_print_event_record(struct cam_isp_context *ctx_isp)
 				 * req Id[timestamp] status frmId softs bootts
 				 */
 				len += scnprintf(buf + len, (CAM_ISP_CONTEXT_DBG_BUF_LEN) - len,
-					"%llu[%lld:%06lld] [%d %lld %llu %llu] | ",
+					"%llu[%lld:%06ld] [%d %lld %llu %llu] | ",
 					record->req_id, ts.tv_sec,
 					ts.tv_nsec / NSEC_PER_USEC,
 					record->event.shutter_event.status,
@@ -8236,7 +8236,7 @@ static int __cam_isp_ctx_get_dev_info(struct cam_context *ctx,
 		(struct cam_isp_context *) ctx->ctx_priv;
 
 	dev_info->dev_hdl = ctx->dev_hdl;
-	strlcpy(dev_info->name, CAM_ISP_DEV_NAME, sizeof(dev_info->name));
+	strscpy(dev_info->name, CAM_ISP_DEV_NAME, sizeof(dev_info->name));
 	dev_info->dev_id = CAM_REQ_MGR_DEVICE_IFE;
 	dev_info->p_delay = CAM_PIPELINE_DELAY_1;
 	dev_info->m_delay = CAM_MODESWITCH_DELAY_1;
@@ -9661,6 +9661,7 @@ void cam_isp_get_frame_batchsize(struct cam_context *ctx, struct cam_packet *cpk
 	int                                i;
 	struct cam_cmd_buf_desc            *cmd_desc = NULL;
 	struct cam_isp_resource_hfr_config *hfr_config;
+	struct cam_isp_port_hfr_config *port_hfr_config;
 	uintptr_t                          cpu_addr = 0;
 	size_t                             buf_size;
 	uint32_t                           *blob_ptr;
@@ -9682,7 +9683,8 @@ void cam_isp_get_frame_batchsize(struct cam_context *ctx, struct cam_packet *cpk
 				len_read += blob_block_size;
 				if (blob_type == CAM_ISP_GENERIC_BLOB_TYPE_HFR_CONFIG){
 					hfr_config = (struct cam_isp_resource_hfr_config *)(uint8_t *)(blob_ptr + 1);
-					ctx->batchsize = hfr_config->port_hfr_config[10].subsample_period + 1;
+					port_hfr_config = hfr_config->port_hfr_config;
+					ctx->batchsize = port_hfr_config[10].subsample_period + 1;
 					break;
 				}
 				blob_ptr += (blob_block_size/sizeof(uint32_t));

@@ -4,6 +4,7 @@
  * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/vmalloc.h>
 #include <linux/module.h>
 #include <linux/firmware.h>
 
@@ -2932,7 +2933,7 @@ static int cam_ois_fw_get(char *buffer,
 
 	for (i=0; (ois_firmware[i].is_valid == true && i < MAX_OIS_DEV); i++)
 	{
-		ret += scnprintf(buffer+ret, buff_max_size, "%s : 0x%x\n",
+		ret += scnprintf(buffer+ret, buff_max_size, "%s : 0x%llx\n",
 					ois_firmware[i].name,
 					ois_firmware[i].fw_version);
 	}
@@ -2960,7 +2961,7 @@ int cam_ois_publish_dev_info(struct cam_req_mgr_device_info *info)
 	}
 
 	info->dev_id = CAM_REQ_MGR_DEVICE_OIS;
-	strlcpy(info->name, CAM_OIS_NAME, sizeof(info->name));
+	strscpy(info->name, CAM_OIS_NAME, sizeof(info->name));
 	info->p_delay = 1;
 	info->trigger = CAM_TRIGGER_POINT_SOF;
 

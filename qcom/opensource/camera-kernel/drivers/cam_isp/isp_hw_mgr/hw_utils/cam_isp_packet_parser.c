@@ -4,6 +4,7 @@
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/vmalloc.h>
 #include <media/cam_defs.h>
 #include <media/cam_isp.h>
 #include "cam_mem_mgr.h"
@@ -12,6 +13,7 @@
 #include "cam_isp_packet_parser.h"
 #include "cam_debug_util.h"
 #include "cam_isp_hw_mgr_intf.h"
+#include <linux/vmalloc.h>
 
 static void cam_isp_add_update_entry(
 	enum cam_isp_cdm_bl_type            cdm_bl_type,
