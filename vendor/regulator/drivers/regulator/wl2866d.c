@@ -302,7 +302,7 @@ static int wl2866d_register_ldo(struct wl2866d_regulator *wl2866d_reg,
 		wl2866d_reg->type = VDD_TYPE_AVDD;
 	else {
 		wl2866d_err(wl2866d_reg, "invalid regulator type %s\n",
-			    wl2866d_reg->type);
+			    vdd_type);
 		return -EINVAL;
 	}
 	init_data =
@@ -348,8 +348,7 @@ static int wl2866d_register_ldo(struct wl2866d_regulator *wl2866d_reg,
 	wl2866d_debug(wl2866d_reg, "regulator registered\n");
 	return 0;
 }
-static int wl2866d_pmic_probe(struct i2c_client *client,
-			      const struct i2c_device_id *id)
+static int wl2866d_pmic_probe(struct i2c_client *client)
 {
 	struct wl2866d_pmic *chip;
 	struct wl2866d_regulator *wl2866d_reg;
