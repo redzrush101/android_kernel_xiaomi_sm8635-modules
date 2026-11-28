@@ -239,6 +239,8 @@ static int qcom_cpucp_probe(struct platform_device *pdev)
 	cpucp_ipc->desc = desc;
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "tx");
+	if (!res)
+		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (!res) {
 		dev_err(&pdev->dev, "Failed to get the device base address\n");
 		return -ENODEV;
@@ -252,6 +254,8 @@ static int qcom_cpucp_probe(struct platform_device *pdev)
 	}
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "rx");
+	if (!res)
+		res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
 	if (!res) {
 		dev_err(&pdev->dev, "Failed to get the device base address\n");
 		return -ENODEV;
