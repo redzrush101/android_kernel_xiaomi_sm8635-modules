@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+peridot_modules := $(abspath $(src)/../../..)
+
+obj-m += qcom-spmi-wled.o
+ccflags-y += -I$(peridot_modules)/include
+ccflags-y += -include $(peridot_modules)/peridot-config.h
+ccflags-y += -DCONFIG_BACKLIGHT_QCOM_SPMI_WLED_MODULE=1
