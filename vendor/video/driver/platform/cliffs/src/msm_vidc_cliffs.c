@@ -345,7 +345,7 @@ static struct msm_platform_core_capability core_data_cliffs_v0[] = {
 	{ENC_AUTO_FRAMERATE, 1},
 	{DEVICE_CAPS, V4L2_CAP_VIDEO_M2M_MPLANE | V4L2_CAP_META_CAPTURE |
 		V4L2_CAP_STREAMING},
-	{SUPPORTS_SYNX_FENCE, 1},
+	{SUPPORTS_SYNX_V2_FENCE, 0},
 	{SUPPORTS_REQUESTS, 0},
 };
 
@@ -386,7 +386,7 @@ static struct msm_platform_core_capability core_data_cliffs_v1[] = {
 	{ENC_AUTO_FRAMERATE, 1},
 	{DEVICE_CAPS, V4L2_CAP_VIDEO_M2M_MPLANE | V4L2_CAP_META_CAPTURE |
 		V4L2_CAP_STREAMING},
-	{SUPPORTS_SYNX_FENCE, 1},
+	{SUPPORTS_SYNX_V2_FENCE, 0},
 	{SUPPORTS_REQUESTS, 0},
 };
 
@@ -604,36 +604,36 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		CAP_FLAG_NONE},
 
 	/*
-	 * Client will enable V4L2_CID_MPEG_VIDC_METADATA_OUTBUF_FENCE
+	 * Client will enable V4L2_CID_MPEG_VIDC_METADATA_OUTPUT_TX_FENCE
 	 * to get fence_id in input metadata buffer done.
 	 */
-	{META_OUTBUF_FENCE, DEC, H264 | HEVC | VP9 | AV1,
+	{META_OUTPUT_TX_FENCE, DEC, H264 | HEVC | VP9 | AV1,
 		MSM_VIDC_META_DISABLE,
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_INPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_OUTBUF_FENCE,
-		HFI_PROP_FENCE,
+		V4L2_CID_MPEG_VIDC_METADATA_OUTPUT_TX_FENCE,
+		HFI_PROP_FENCE_OUTPUT,
 		CAP_FLAG_BITMASK | CAP_FLAG_META | CAP_FLAG_DYNAMIC_ALLOWED},
 
 	/*
-	 * Client to do set_ctrl with FENCE_ID to set fence_id
-	 * and then client will do get_ctrl with FENCE_FD to get
+	 * Client to do set_ctrl with OUTPUT_TX_FENCE_ID to set fence_id
+	 * and then client will do get_ctrl with OUTPUT_TX_FENCE_FD to get
 	 * fence_fd corresponding to client set fence_id.
 	 */
-	{FENCE_ID, DEC, CODECS_ALL_V0,
+	{OUTPUT_TX_FENCE_ID, DEC, CODECS_ALL_V0,
 		0, INT_MAX, 1, 0,
-		V4L2_CID_MPEG_VIDC_SW_FENCE_ID,
+		V4L2_CID_MPEG_VIDC_OUTPUT_TX_FENCE_ID,
 		0,
 		CAP_FLAG_DYNAMIC_ALLOWED | CAP_FLAG_OUTPUT_PORT},
 
-	{FENCE_FD, DEC, CODECS_ALL_V0,
+	{OUTPUT_TX_FENCE_FD, DEC, CODECS_ALL_V0,
 		INVALID_FD, INT_MAX, 1, INVALID_FD,
-		V4L2_CID_MPEG_VIDC_SW_FENCE_FD,
+		V4L2_CID_MPEG_VIDC_OUTPUT_TX_FENCE_FD,
 		0,
 		CAP_FLAG_VOLATILE},
 
 	/* Fence type for input buffer. Currently unused */
-	{INBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
+	{INPUT_RX_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
 		MSM_VIDC_FENCE_NONE, MSM_VIDC_FENCE_NONE,
 		BIT(MSM_VIDC_FENCE_NONE),
 		MSM_VIDC_FENCE_NONE,
@@ -641,7 +641,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		HFI_PROP_FENCE_TYPE,
 		CAP_FLAG_MENU | CAP_FLAG_INPUT_PORT},
 
-	{OUTBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
+	{OUTPUT_TX_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
 		MSM_VIDC_FENCE_NONE, MSM_VIDC_SYNX_V2_FENCE,
 		BIT(MSM_VIDC_FENCE_NONE) | BIT(MSM_VIDC_SW_FENCE) |
 			BIT(MSM_VIDC_SYNX_V2_FENCE),
@@ -650,28 +650,8 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		HFI_PROP_FENCE_TYPE,
 		CAP_FLAG_MENU | CAP_FLAG_OUTPUT_PORT},
 
-	/* Fence direction for input buffer. Currently unused */
-	{INBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9 | AV1,
-		MSM_VIDC_FENCE_DIR_NONE, MSM_VIDC_FENCE_DIR_NONE,
-		BIT(MSM_VIDC_FENCE_DIR_NONE),
-		MSM_VIDC_FENCE_DIR_NONE,
-		0,
-		HFI_PROP_FENCE_DIRECTION,
-		CAP_FLAG_MENU | CAP_FLAG_INPUT_PORT},
 
-	{OUTBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9 | AV1,
-		MSM_VIDC_FENCE_DIR_NONE, MSM_VIDC_FENCE_DIR_RX,
-		BIT(MSM_VIDC_FENCE_DIR_NONE) | BIT(MSM_VIDC_FENCE_DIR_TX) |
-			BIT(MSM_VIDC_FENCE_DIR_RX),
-		MSM_VIDC_FENCE_DIR_NONE,
-		0,
-		HFI_PROP_FENCE_DIRECTION,
-		CAP_FLAG_MENU | CAP_FLAG_OUTPUT_PORT},
 
-	{FENCE_ERROR_DATA_CORRUPT, DEC, H264 | HEVC | VP9 | AV1,
-		0, 1, 1, 0,
-		0,
-		HFI_PROP_FENCE_ERROR_DATA_CORRUPT},
 
 	{TS_REORDER, DEC, H264 | HEVC,
 		0, 1, 1, 0,
@@ -886,13 +866,13 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		MSM_VIDC_BLUR_NONE, MSM_VIDC_BLUR_EXTERNAL,
 		BIT(MSM_VIDC_BLUR_NONE) | BIT(MSM_VIDC_BLUR_EXTERNAL),
 		MSM_VIDC_BLUR_NONE,
-		V4L2_CID_MPEG_VIDC_VIDEO_BLUR_TYPES,
+		V4L2_CID_MPEG_VIDC_BLUR_TYPES,
 		HFI_PROP_BLUR_TYPES,
 		CAP_FLAG_OUTPUT_PORT | CAP_FLAG_MENU},
 
 	{BLUR_RESOLUTION, ENC, H264 | HEVC,
 		0, S32_MAX, 1, 0,
-		V4L2_CID_MPEG_VIDC_VIDEO_BLUR_RESOLUTION,
+		V4L2_CID_MPEG_VIDC_BLUR_RESOLUTION,
 		HFI_PROP_BLUR_RESOLUTION,
 		CAP_FLAG_OUTPUT_PORT | CAP_FLAG_INPUT_PORT |
 		CAP_FLAG_DYNAMIC_ALLOWED},
@@ -905,7 +885,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 
 	{CSC_CUSTOM_MATRIX, ENC, CODECS_ALL_V0,
 		0, 1, 1, 0,
-		V4L2_CID_MPEG_VIDC_VIDEO_VPE_CSC_CUSTOM_MATRIX,
+		V4L2_CID_MPEG_VIDC_CSC_CUSTOM_MATRIX,
 		HFI_PROP_CSC_MATRIX,
 		CAP_FLAG_OUTPUT_PORT},
 
@@ -1724,12 +1704,12 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 
 	{ENC_IP_CR, ENC, CODECS_ALL_V0,
 		0, S32_MAX, 1, 0,
-		V4L2_CID_MPEG_VIDC_ENC_INPUT_COMPRESSION_RATIO,
+		V4L2_CID_MPEG_VIDC_COMPRESSION_RATIO,
 		0, CAP_FLAG_DYNAMIC_ALLOWED},
 
 	{FILM_GRAIN, DEC, AV1,
 		0, 1, 1, 0,
-		V4L2_CID_MPEG_VIDC_AV1D_FILM_GRAIN_PRESENT,
+		V4L2_CID_MPEG_VIDC_FILM_GRAIN_PRESENT,
 		HFI_PROP_AV1_FILM_GRAIN_PRESENT,
 		CAP_FLAG_VOLATILE},
 
@@ -1865,7 +1845,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		MSM_VIDC_META_ENABLE |
 		MSM_VIDC_META_DYN_ENABLE | MSM_VIDC_META_TX_INPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_MASTERING_DISPLAY_COLOUR,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_MDCV,
 		HFI_PROP_SEI_MASTERING_DISPLAY_COLOUR,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -1874,7 +1854,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_INPUT |
 			MSM_VIDC_META_RX_OUTPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_MASTERING_DISPLAY_COLOUR,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_MDCV,
 		HFI_PROP_SEI_MASTERING_DISPLAY_COLOUR,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -1883,7 +1863,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		MSM_VIDC_META_ENABLE |
 		MSM_VIDC_META_DYN_ENABLE | MSM_VIDC_META_TX_INPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_CONTENT_LIGHT_LEVEL,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_CLL,
 		HFI_PROP_SEI_CONTENT_LIGHT_LEVEL,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -1892,7 +1872,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_INPUT |
 			MSM_VIDC_META_RX_OUTPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_CONTENT_LIGHT_LEVEL,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_CLL,
 		HFI_PROP_SEI_CONTENT_LIGHT_LEVEL,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -2014,7 +1994,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 		MSM_VIDC_META_DISABLE,
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_OUTPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_DEC_QP_METADATA,
+		V4L2_CID_MPEG_VIDC_METADATA_QP,
 		HFI_PROP_DEC_QP_METADATA,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -2032,7 +2012,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v0[] = {
 	{COMPLEXITY, ENC, H264 | HEVC,
 		0, 100,
 		1, DEFAULT_COMPLEXITY,
-		V4L2_CID_MPEG_VIDC_VENC_COMPLEXITY},
+		V4L2_CID_MPEG_VIDC_COMPLEXITY},
 
 	{DELIVERY_MODE, ENC, HEVC,
 		0, 1, 1, 0,
@@ -2097,35 +2077,23 @@ static struct msm_platform_inst_cap_dependency instance_cap_dependency_data_clif
 		NULL,
 		msm_vidc_set_u32},
 
-	{META_OUTBUF_FENCE, DEC, H264 | HEVC | AV1 | VP9,
-		{LOWLATENCY_MODE, OUTBUF_FENCE_TYPE, OUTBUF_FENCE_DIRECTION},
+	{META_OUTPUT_TX_FENCE, DEC, H264 | HEVC | AV1 | VP9,
+		{LOWLATENCY_MODE, OUTPUT_TX_FENCE_TYPE},
 		NULL,
 		NULL},
 
-	{INBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
-		{0},
-		NULL,
-		NULL},
-
-	{OUTBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
-		{0},
-		msm_vidc_adjust_dec_outbuf_fence_type,
-		msm_vidc_set_outbuf_fence_type},
-
-	{INBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9 | AV1,
+	{INPUT_RX_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
 		{0},
 		NULL,
 		NULL},
 
-	{OUTBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9 | AV1,
-		{0},
-		msm_vidc_adjust_dec_outbuf_fence_direction,
-		msm_vidc_set_outbuf_fence_direction},
-
-	{FENCE_ERROR_DATA_CORRUPT, DEC, H264 | HEVC | VP9 | AV1,
+	{OUTPUT_TX_FENCE_TYPE, DEC, H264 | HEVC | VP9 | AV1,
 		{0},
 		NULL,
-		msm_vidc_set_u32},
+		NULL},
+
+
+
 
 	{HFLIP, ENC, CODECS_ALL_V0,
 		{0},
@@ -2257,12 +2225,12 @@ static struct msm_platform_inst_cap_dependency instance_cap_dependency_data_clif
 
 	{LOWLATENCY_MODE, DEC, H264 | HEVC | AV1,
 		{STAGE},
-		msm_vidc_adjust_dec_lowlatency_mode,
+		NULL,
 		NULL},
 
 	{LOWLATENCY_MODE, DEC, VP9,
 		{STAGE},
-		msm_vidc_adjust_dec_lowlatency_mode,
+		NULL,
 		NULL},
 
 	{LTR_COUNT, ENC, H264 | HEVC,
@@ -2870,36 +2838,36 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		CAP_FLAG_NONE},
 
 	/*
-	 * Client will enable V4L2_CID_MPEG_VIDC_METADATA_OUTBUF_FENCE
+	 * Client will enable V4L2_CID_MPEG_VIDC_METADATA_OUTPUT_TX_FENCE
 	 * to get fence_id in input metadata buffer done.
 	 */
-	{META_OUTBUF_FENCE, DEC, H264 | HEVC | VP9,
+	{META_OUTPUT_TX_FENCE, DEC, H264 | HEVC | VP9,
 		MSM_VIDC_META_DISABLE,
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_INPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_OUTBUF_FENCE,
-		HFI_PROP_FENCE,
+		V4L2_CID_MPEG_VIDC_METADATA_OUTPUT_TX_FENCE,
+		HFI_PROP_FENCE_OUTPUT,
 		CAP_FLAG_BITMASK | CAP_FLAG_META | CAP_FLAG_DYNAMIC_ALLOWED},
 
 	/*
-	 * Client to do set_ctrl with FENCE_ID to set fence_id
-	 * and then client will do get_ctrl with FENCE_FD to get
+	 * Client to do set_ctrl with OUTPUT_TX_FENCE_ID to set fence_id
+	 * and then client will do get_ctrl with OUTPUT_TX_FENCE_FD to get
 	 * fence_fd corresponding to client set fence_id.
 	 */
-	{FENCE_ID, DEC, CODECS_ALL_V1,
+	{OUTPUT_TX_FENCE_ID, DEC, CODECS_ALL_V1,
 		0, INT_MAX, 1, 0,
-		V4L2_CID_MPEG_VIDC_SW_FENCE_ID,
+		V4L2_CID_MPEG_VIDC_OUTPUT_TX_FENCE_ID,
 		0,
 		CAP_FLAG_DYNAMIC_ALLOWED | CAP_FLAG_OUTPUT_PORT},
 
-	{FENCE_FD, DEC, CODECS_ALL_V1,
+	{OUTPUT_TX_FENCE_FD, DEC, CODECS_ALL_V1,
 		INVALID_FD, INT_MAX, 1, INVALID_FD,
-		V4L2_CID_MPEG_VIDC_SW_FENCE_FD,
+		V4L2_CID_MPEG_VIDC_OUTPUT_TX_FENCE_FD,
 		0,
 		CAP_FLAG_VOLATILE},
 
 	/* Fence type for input buffer. Currently unsed */
-	{INBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9,
+	{INPUT_RX_FENCE_TYPE, DEC, H264 | HEVC | VP9,
 		MSM_VIDC_FENCE_NONE, MSM_VIDC_FENCE_NONE,
 		BIT(MSM_VIDC_FENCE_NONE),
 		MSM_VIDC_FENCE_NONE,
@@ -2907,7 +2875,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		HFI_PROP_FENCE_TYPE,
 		CAP_FLAG_MENU | CAP_FLAG_INPUT_PORT},
 
-	{OUTBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9,
+	{OUTPUT_TX_FENCE_TYPE, DEC, H264 | HEVC | VP9,
 		MSM_VIDC_FENCE_NONE, MSM_VIDC_SYNX_V2_FENCE,
 		BIT(MSM_VIDC_FENCE_NONE) | BIT(MSM_VIDC_SW_FENCE) |
 			BIT(MSM_VIDC_SYNX_V2_FENCE),
@@ -2916,28 +2884,8 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		HFI_PROP_FENCE_TYPE,
 		CAP_FLAG_MENU | CAP_FLAG_OUTPUT_PORT},
 
-	/* Fence direction for input buffer. Currently unsed */
-	{INBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9,
-		MSM_VIDC_FENCE_DIR_NONE, MSM_VIDC_FENCE_DIR_NONE,
-		BIT(MSM_VIDC_FENCE_DIR_NONE),
-		MSM_VIDC_FENCE_DIR_NONE,
-		0,
-		HFI_PROP_FENCE_DIRECTION,
-		CAP_FLAG_MENU | CAP_FLAG_INPUT_PORT},
 
-	{OUTBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9,
-		MSM_VIDC_FENCE_DIR_NONE, MSM_VIDC_FENCE_DIR_RX,
-		BIT(MSM_VIDC_FENCE_DIR_NONE) | BIT(MSM_VIDC_FENCE_DIR_TX) |
-			BIT(MSM_VIDC_FENCE_DIR_RX),
-		MSM_VIDC_FENCE_DIR_NONE,
-		0,
-		HFI_PROP_FENCE_DIRECTION,
-		CAP_FLAG_MENU | CAP_FLAG_OUTPUT_PORT},
 
-	{FENCE_ERROR_DATA_CORRUPT, DEC, H264 | HEVC | VP9,
-		0, 1, 1, 0,
-		0,
-		HFI_PROP_FENCE_ERROR_DATA_CORRUPT},
 
 	{TS_REORDER, DEC, H264 | HEVC,
 		0, 1, 1, 0,
@@ -3152,13 +3100,13 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		MSM_VIDC_BLUR_NONE, MSM_VIDC_BLUR_EXTERNAL,
 		BIT(MSM_VIDC_BLUR_NONE) | BIT(MSM_VIDC_BLUR_EXTERNAL),
 		MSM_VIDC_BLUR_NONE,
-		V4L2_CID_MPEG_VIDC_VIDEO_BLUR_TYPES,
+		V4L2_CID_MPEG_VIDC_BLUR_TYPES,
 		HFI_PROP_BLUR_TYPES,
 		CAP_FLAG_OUTPUT_PORT | CAP_FLAG_MENU},
 
 	{BLUR_RESOLUTION, ENC, H264 | HEVC,
 		0, S32_MAX, 1, 0,
-		V4L2_CID_MPEG_VIDC_VIDEO_BLUR_RESOLUTION,
+		V4L2_CID_MPEG_VIDC_BLUR_RESOLUTION,
 		HFI_PROP_BLUR_RESOLUTION,
 		CAP_FLAG_OUTPUT_PORT | CAP_FLAG_INPUT_PORT |
 		CAP_FLAG_DYNAMIC_ALLOWED},
@@ -3171,7 +3119,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 
 	{CSC_CUSTOM_MATRIX, ENC, CODECS_ALL_V1,
 		0, 1, 1, 0,
-		V4L2_CID_MPEG_VIDC_VIDEO_VPE_CSC_CUSTOM_MATRIX,
+		V4L2_CID_MPEG_VIDC_CSC_CUSTOM_MATRIX,
 		HFI_PROP_CSC_MATRIX,
 		CAP_FLAG_OUTPUT_PORT},
 
@@ -3940,12 +3888,12 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 
 	{ENC_IP_CR, ENC, CODECS_ALL_V1,
 		0, S32_MAX, 1, 0,
-		V4L2_CID_MPEG_VIDC_ENC_INPUT_COMPRESSION_RATIO,
+		V4L2_CID_MPEG_VIDC_COMPRESSION_RATIO,
 		0, CAP_FLAG_DYNAMIC_ALLOWED},
 
 	{FILM_GRAIN, DEC, AV1,
 		0, 0, 1, 0,
-		V4L2_CID_MPEG_VIDC_AV1D_FILM_GRAIN_PRESENT},
+		V4L2_CID_MPEG_VIDC_FILM_GRAIN_PRESENT},
 
 	{SUPER_BLOCK, DEC, AV1,
 		0, 0, 1, 0},
@@ -4070,7 +4018,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		MSM_VIDC_META_ENABLE |
 		MSM_VIDC_META_DYN_ENABLE | MSM_VIDC_META_TX_INPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_MASTERING_DISPLAY_COLOUR,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_MDCV,
 		HFI_PROP_SEI_MASTERING_DISPLAY_COLOUR,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -4079,7 +4027,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_INPUT |
 			MSM_VIDC_META_RX_OUTPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_MASTERING_DISPLAY_COLOUR,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_MDCV,
 		HFI_PROP_SEI_MASTERING_DISPLAY_COLOUR,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -4088,7 +4036,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		MSM_VIDC_META_ENABLE |
 		MSM_VIDC_META_DYN_ENABLE | MSM_VIDC_META_TX_INPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_CONTENT_LIGHT_LEVEL,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_CLL,
 		HFI_PROP_SEI_CONTENT_LIGHT_LEVEL,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -4097,7 +4045,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_INPUT |
 			MSM_VIDC_META_RX_OUTPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_SEI_CONTENT_LIGHT_LEVEL,
+		V4L2_CID_MPEG_VIDC_METADATA_SEI_CLL,
 		HFI_PROP_SEI_CONTENT_LIGHT_LEVEL,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -4219,7 +4167,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 		MSM_VIDC_META_DISABLE,
 		MSM_VIDC_META_ENABLE | MSM_VIDC_META_RX_OUTPUT,
 		0, MSM_VIDC_META_DISABLE,
-		V4L2_CID_MPEG_VIDC_METADATA_DEC_QP_METADATA,
+		V4L2_CID_MPEG_VIDC_METADATA_QP,
 		HFI_PROP_DEC_QP_METADATA,
 		CAP_FLAG_BITMASK | CAP_FLAG_META},
 
@@ -4237,7 +4185,7 @@ static struct msm_platform_inst_capability instance_cap_data_cliffs_v1[] = {
 	{COMPLEXITY, ENC, H264 | HEVC,
 		0, 100,
 		1, DEFAULT_COMPLEXITY,
-		V4L2_CID_MPEG_VIDC_VENC_COMPLEXITY},
+		V4L2_CID_MPEG_VIDC_COMPLEXITY},
 
 	{DELIVERY_MODE, ENC, HEVC,
 		0, 1, 1, 0,
@@ -4302,35 +4250,23 @@ static struct msm_platform_inst_cap_dependency instance_cap_dependency_data_clif
 		NULL,
 		msm_vidc_set_u32},
 
-	{META_OUTBUF_FENCE, DEC, H264 | HEVC | VP9,
-		{LOWLATENCY_MODE, OUTBUF_FENCE_TYPE, OUTBUF_FENCE_DIRECTION},
+	{META_OUTPUT_TX_FENCE, DEC, H264 | HEVC | VP9,
+		{LOWLATENCY_MODE, OUTPUT_TX_FENCE_TYPE},
 		NULL,
 		NULL},
 
-	{INBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9,
-		{0},
-		NULL,
-		NULL},
-
-	{OUTBUF_FENCE_TYPE, DEC, H264 | HEVC | VP9,
-		{0},
-		msm_vidc_adjust_dec_outbuf_fence_type,
-		msm_vidc_set_outbuf_fence_type},
-
-	{INBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9,
+	{INPUT_RX_FENCE_TYPE, DEC, H264 | HEVC | VP9,
 		{0},
 		NULL,
 		NULL},
 
-	{OUTBUF_FENCE_DIRECTION, DEC, H264 | HEVC | VP9,
-		{0},
-		msm_vidc_adjust_dec_outbuf_fence_direction,
-		msm_vidc_set_outbuf_fence_direction},
-
-	{FENCE_ERROR_DATA_CORRUPT, DEC, H264 | HEVC | VP9,
+	{OUTPUT_TX_FENCE_TYPE, DEC, H264 | HEVC | VP9,
 		{0},
 		NULL,
-		msm_vidc_set_u32},
+		NULL},
+
+
+
 
 	{HFLIP, ENC, CODECS_ALL_V1,
 		{0},
@@ -4462,7 +4398,7 @@ static struct msm_platform_inst_cap_dependency instance_cap_dependency_data_clif
 
 	{LOWLATENCY_MODE, DEC, H264 | HEVC | VP9,
 		{STAGE},
-		msm_vidc_adjust_dec_lowlatency_mode,
+		NULL,
 		NULL},
 
 	{LTR_COUNT, ENC, H264 | HEVC,
@@ -4901,7 +4837,8 @@ static const struct clk_table cliffs_clk_table[] = {
 	{ "gcc_video_axi0_clk",     GCC_VIDEO_AXI0_CLK,     0 },
 	{ "video_cc_mvs0c_clk",     VIDEO_CC_MVS0C_CLK,     0 },
 	{ "video_cc_mvs0_clk",      VIDEO_CC_MVS0_CLK,      0 },
-	{ "video_cc_mvs0_clk_src",  VIDEO_CC_MVS0_CLK_SRC,  1 },
+	{ "video_cc_mvs0_clk_src",  VIDEO_CC_MVS0_CLK_SRC,  1,
+	 (u64[]) {533333333, 444000000, 366000000, 338000000, 240000000, 192000000}, 6},
 };
 
 /* name, exclusive_release */
@@ -4929,15 +4866,6 @@ const struct context_bank_table cliffs_context_bank_table[] = {
 		0x01000000, 0x24800000, 1, 0, MSM_VIDC_SECURE_NONPIXEL,  0 },
 	{"qcom,vidc,cb-sec-bitstream",
 		0x00500000, 0xdfb00000, 1, 0, MSM_VIDC_SECURE_BITSTREAM, 0 },
-};
-
-/* freq */
-static struct freq_table cliffs_freq_table_sku0[] = {
-	{533333333}, {444000000}, {366000000}, {338000000}, {240000000}, {192000000}
-};
-
-static struct freq_table cliffs_freq_table_sku1[] = {
-	{366000000}, {338000000}, {240000000}, {192000000}
 };
 
 /* register, value, mask */
@@ -5046,28 +4974,28 @@ static const u32 cliffs_vdec_output_properties_avc[] = {
 	HFI_PROP_WORST_COMPLEXITY_FACTOR,
 	HFI_PROP_PICTURE_TYPE,
 	HFI_PROP_CABAC_SESSION,
-	HFI_PROP_FENCE,
+	HFI_PROP_FENCE_OUTPUT,
 };
 
 static const u32 cliffs_vdec_output_properties_hevc[] = {
 	HFI_PROP_WORST_COMPRESSION_RATIO,
 	HFI_PROP_WORST_COMPLEXITY_FACTOR,
 	HFI_PROP_PICTURE_TYPE,
-	HFI_PROP_FENCE,
+	HFI_PROP_FENCE_OUTPUT,
 };
 
 static const u32 cliffs_vdec_output_properties_vp9[] = {
 	HFI_PROP_WORST_COMPRESSION_RATIO,
 	HFI_PROP_WORST_COMPLEXITY_FACTOR,
 	HFI_PROP_PICTURE_TYPE,
-	HFI_PROP_FENCE,
+	HFI_PROP_FENCE_OUTPUT,
 };
 
 static const u32 cliffs_vdec_output_properties_av1[] = {
 	HFI_PROP_WORST_COMPRESSION_RATIO,
 	HFI_PROP_WORST_COMPLEXITY_FACTOR,
 	HFI_PROP_PICTURE_TYPE,
-	HFI_PROP_FENCE,
+	HFI_PROP_FENCE_OUTPUT,
 };
 
 static const u32 cliffs_msm_vidc_ssr_type[] = {
@@ -5100,8 +5028,6 @@ static const struct msm_vidc_platform_data cliffs_data_v0 = {
 	.context_bank_tbl_size = ARRAY_SIZE(cliffs_context_bank_table),
 
 	/* platform specific resources */
-	.freq_tbl = cliffs_freq_table_sku0,
-	.freq_tbl_size = ARRAY_SIZE(cliffs_freq_table_sku0),
 	.reg_prst_tbl = cliffs_reg_preset_table,
 	.reg_prst_tbl_size = ARRAY_SIZE(cliffs_reg_preset_table),
 	.dev_reg_tbl = cliffs_device_region_table,
@@ -5177,8 +5103,6 @@ static const struct msm_vidc_platform_data cliffs_data_v1 = {
 	.context_bank_tbl_size = ARRAY_SIZE(cliffs_context_bank_table),
 
 	/* platform specific resources */
-	.freq_tbl = cliffs_freq_table_sku1,
-	.freq_tbl_size = ARRAY_SIZE(cliffs_freq_table_sku1),
 	.reg_prst_tbl = cliffs_reg_preset_table,
 	.reg_prst_tbl_size = ARRAY_SIZE(cliffs_reg_preset_table),
 	.dev_reg_tbl = cliffs_device_region_table,
@@ -5245,12 +5169,9 @@ int msm_vidc_cliffs_check_ddr_type(void)
 	return 0;
 }
 
-static int msm_vidc_init_data(struct msm_vidc_core *core)
+int msm_vidc_get_platform_data_cliffs(struct msm_vidc_core *core)
 {
-	struct device *dev = NULL;
-	int rc = 0;
-
-	dev = &core->pdev->dev;
+	int rc;
 
 	d_vpr_h("%s: initialize cliffs data\n", __func__);
 
@@ -5266,12 +5187,21 @@ static int msm_vidc_init_data(struct msm_vidc_core *core)
 	if (core->platform->data.sku_version == SKU_VERSION_1)
 		core->platform->data = cliffs_data_v1;
 
+	return 0;
+}
+
+int msm_vidc_init_platform_cliffs(struct msm_vidc_core *core)
+{
+	int rc;
+
+	d_vpr_h("%s: initialize cliffs ops\n", __func__);
+
 	core->mem_ops = get_mem_ops_ext();
 	if (!core->mem_ops) {
 		d_vpr_e("%s: invalid memory ext ops\n", __func__);
 		return -EINVAL;
 	}
-	core->res_ops = get_res_ops_ext();
+	core->res_ops = get_res_ops_ext(core);
 	if (!core->res_ops) {
 		d_vpr_e("%s: invalid resource ext ops\n", __func__);
 		return -EINVAL;
@@ -5283,17 +5213,6 @@ static int msm_vidc_init_data(struct msm_vidc_core *core)
 	}
 
 	rc = msm_vidc_cliffs_check_ddr_type();
-	if (rc)
-		return rc;
-
-	return rc;
-}
-
-int msm_vidc_init_platform_cliffs(struct msm_vidc_core *core)
-{
-	int rc = 0;
-
-	rc = msm_vidc_init_data(core);
 	if (rc)
 		return rc;
 

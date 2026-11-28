@@ -38,6 +38,10 @@
 #include "msm_vidc_pineapple.h"
 #include "msm_vidc_iris33.h"
 #endif
+#if defined(CONFIG_MSM_VIDC_CLIFFS)
+#include "msm_vidc_cliffs.h"
+#include "msm_vidc_iris33.h"
+#endif
 #if defined(CONFIG_MSM_VIDC_HAMOA)
 #include "msm_vidc_hamoa.h"
 #include "msm_vidc_purwa.h"
@@ -335,6 +339,14 @@ u64 apv_bitrate_tbl[8][6][4] = {
 };
 
 static const struct msm_vidc_compat_handle compat_handle[] = {
+#if defined(CONFIG_MSM_VIDC_CLIFFS)
+	{
+		.compat                     = "qcom,cliffs-vidc",
+		.get_platform_data          = msm_vidc_get_platform_data_cliffs,
+		.init_platform              = msm_vidc_init_platform_cliffs,
+		.init_vpu                   = msm_vidc_init_iris33,
+	},
+#endif
 #if defined(CONFIG_MSM_VIDC_PINEAPPLE)
 	{
 		.compat                     = "qcom,sm8650-vidc",
