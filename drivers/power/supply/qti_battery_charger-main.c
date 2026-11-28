@@ -106,6 +106,7 @@ enum battery_property_id {
 	BATT_CURR_NOW,
 	BATT_CHG_CTRL_LIM,
 	BATT_CHG_CTRL_LIM_MAX,
+	BATT_CONSTANT_CURRENT,
 	BATT_TEMP,
 	BATT_TECHNOLOGY,
 	BATT_CHG_COUNTER,
@@ -371,6 +372,7 @@ static const int battery_prop_map[BATT_PROP_MAX] = {
 	[BATT_CURR_NOW]		= POWER_SUPPLY_PROP_CURRENT_NOW,
 	[BATT_CHG_CTRL_LIM]	= POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
 	[BATT_CHG_CTRL_LIM_MAX]	= POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
+	[BATT_CONSTANT_CURRENT]	= POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT,
 	[BATT_TEMP]		= POWER_SUPPLY_PROP_TEMP,
 	[BATT_TECHNOLOGY]	= POWER_SUPPLY_PROP_TECHNOLOGY,
 	[BATT_CHG_COUNTER]	= POWER_SUPPLY_PROP_CHARGE_COUNTER,
@@ -1717,6 +1719,7 @@ static const enum power_supply_property battery_props[] = {
 	POWER_SUPPLY_PROP_CURRENT_AVG,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
+	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
 	POWER_SUPPLY_PROP_TEMP,
@@ -1756,6 +1759,7 @@ static const enum power_supply_property x1e80100_battery_props[] = {
 	POWER_SUPPLY_PROP_CURRENT_AVG,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
+	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
 	POWER_SUPPLY_PROP_TEMP,
@@ -2311,6 +2315,50 @@ static ssize_t charge_control_en_show(const struct class *c,
 }
 static CLASS_ATTR_RW(charge_control_en);
 
+/*
+ * Lineage's health HAL uses input_suspend to stop the charger input.  The
+ * stock Xiaomi property lives in the vendor firmware; use the standard
+ * charge-control property so the same policy works on this ADSP image.
+ */
+static ssize_t input_suspend_store(const struct class *c,
+				const struct class_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						      battery_class);
+	bool val;
+	int rc;
+
+	if (kstrtobool(buf, &val))
+		return -EINVAL;
+
+	/*
+	 * BATT_CHG_CTRL_EN=1 means charge control is active on this firmware
+	 * and holds charging off.  Keep the Lineage bit identical so 0
+	 * enables charging and 1 suspends it, as the health HAL expects.
+	 */
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
+			       BATT_CHG_CTRL_EN, val);
+	if (rc < 0) {
+		pr_err("Failed to set input_suspend, rc=%d\n", rc);
+		return rc;
+	}
+
+	bcdev->chg_ctrl_en = val;
+
+	return count;
+}
+
+static ssize_t input_suspend_show(const struct class *c,
+				 const struct class_attribute *attr, char *buf)
+{
+	struct battery_chg_dev *bcdev = container_of(c, struct battery_chg_dev,
+						      battery_class);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", bcdev->chg_ctrl_en);
+}
+static CLASS_ATTR_RW(input_suspend);
+
 QTI_CHARGER_RO_SHOW(usb_typec_compliant, PSY_TYPE_USB, USB_TYPEC_COMPLIANT);
 
 QTI_CHARGER_RO_SHOW(usb_num_ports, PSY_TYPE_USB, USB_NUM_PORTS);
@@ -2570,6 +2618,7 @@ static struct attribute *battery_class_attrs[] = {
 	&class_attr_usb_real_type.attr,
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
+	&class_attr_input_suspend.attr,
 	&class_attr_battery_parallel_cell_count.attr,
 	NULL,
 };
@@ -2594,6 +2643,7 @@ static struct attribute *battery_class_pmw6100_attrs[] = {
 	&class_attr_usb_real_type.attr,
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
+	&class_attr_input_suspend.attr,
 	&class_attr_battery_parallel_cell_count.attr,
 	&class_attr_battery_chg_notify.attr,
 	NULL,
@@ -2624,6 +2674,7 @@ static struct attribute *battery_class_usb_2_attrs[] = {
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_usb_2_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
+	&class_attr_input_suspend.attr,
 	&class_attr_battery_parallel_cell_count.attr,
 	NULL,
 };
@@ -2643,6 +2694,7 @@ static struct attribute *battery_class_no_wls_attrs[] = {
 	&class_attr_usb_real_type.attr,
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
+	&class_attr_input_suspend.attr,
 	&class_attr_battery_parallel_cell_count.attr,
 	NULL,
 };
@@ -2665,6 +2717,7 @@ static struct attribute *battery_class_no_wls_usb_2_attrs[] = {
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_usb_2_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
+	&class_attr_input_suspend.attr,
 	&class_attr_battery_parallel_cell_count.attr,
 	NULL,
 };
@@ -2727,8 +2780,19 @@ static int battery_chg_parse_dt(struct battery_chg_dev *bcdev)
 			return 0;
 
 		if (val < 500000 || val >= pst->prop[BATT_CHG_CTRL_LIM_MAX]) {
-			pr_err("thermal_fcc_step %d is invalid\n", val);
-			return -EINVAL;
+			/*
+			 * The Xiaomi firmware does not necessarily populate
+			 * BATT_CHG_CTRL_LIM_MAX before userspace reads it.
+			 * The 6.1 vendor driver never validated the step, so
+			 * keep probing and leave thermal step mitigation off
+			 * until a usable limit is available.
+			 */
+			dev_info(bcdev->dev,
+				 "thermal_fcc_step %u exceeds firmware max %u, disabling thermal steps\n",
+				 val, pst->prop[BATT_CHG_CTRL_LIM_MAX]);
+			bcdev->thermal_fcc_step = 0;
+			bcdev->num_thermal_levels = 0;
+			return 0;
 		}
 
 		bcdev->thermal_fcc_step = val;
