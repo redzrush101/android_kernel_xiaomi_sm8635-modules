@@ -10,6 +10,7 @@
 #include <linux/devfreq.h>
 #include <linux/hash.h>
 #include <linux/io.h>
+#include <linux/interconnect.h>
 #include <linux/iommu.h>
 #include <linux/iopoll.h>
 #include <linux/of.h>
@@ -19,7 +20,7 @@
 #include <linux/workqueue.h>
 #include <linux/platform_device.h>
 #include <linux/soc/qcom/llcc-qcom.h>
-#include <linux/qcom_scm.h>
+#include <linux/firmware/qcom/qcom_scm.h>
 #include <linux/soc/qcom/smem.h>
 #include <linux/dma-mapping.h>
 #include <linux/reset.h>
@@ -1014,15 +1015,17 @@ static int __unvote_buses(struct iris_hfi_device *device)
 	device->bus_vote.data_count = 0;
 
 	iris_hfi_for_each_bus(device, bus) {
-		rc = cvp_set_bw(bus, 0);
-		if (rc) {
+		int unvote_rc = cvp_set_bw(bus, 0);
+
+		if (unvote_rc) {
 			dprintk(CVP_ERR,
-			"%s: Failed unvoting bus\n", __func__);
-			goto err_unknown_device;
+			"%s: Failed unvoting bus %s: %d\n",
+			__func__, bus->name, unvote_rc);
+			if (!rc)
+				rc = unvote_rc;
 		}
 	}
 
-err_unknown_device:
 	return rc;
 }
 
@@ -1056,10 +1059,12 @@ no_data_count:
 	iris_hfi_for_each_bus(device, bus) {
 		if (bus) {
 			rc = cvp_set_bw(bus, bus->range[1]);
-			if (rc)
+			if (rc) {
 				dprintk(CVP_ERR,
-				"Failed voting bus %s to ab %u\n",
-				bus->name, bus->range[1]*1000);
+					"Failed voting bus %s to %u kbps, rc=%d\n",
+					bus->name, bus->range[1], rc);
+				break;
+			}
 		}
 	}
 
@@ -1826,7 +1831,7 @@ static int __get_qdss_iommu_virtual_addr(struct iris_hfi_device *dev,
 			rc = iommu_map(domain, iova,
 					qdss_addr_tbl[i].start,
 					qdss_addr_tbl[i].size,
-					IOMMU_READ | IOMMU_WRITE);
+					IOMMU_READ | IOMMU_WRITE, 0);
 
 			if (rc) {
 				dprintk(CVP_ERR,
@@ -1908,7 +1913,7 @@ static void __hfi_queue_init(struct iris_hfi_device *dev)
 			dev->iface_q_table.align_virtual_addr;
 	q_tbl_hdr->qtbl_version = 0;
 	q_tbl_hdr->device_addr = (void *)dev;
-	strlcpy(q_tbl_hdr->name, "msm_cvp", sizeof(q_tbl_hdr->name));
+	strscpy(q_tbl_hdr->name, "msm_cvp", sizeof(q_tbl_hdr->name));
 	q_tbl_hdr->qtbl_size = CVP_IFACEQ_TABLE_SIZE;
 	q_tbl_hdr->qtbl_qhdr0_offset =
 				sizeof(struct cvp_hfi_queue_table_header);
@@ -2215,9 +2220,9 @@ static int __hwfence_regs_map(struct iris_hfi_device *device)
 			device->res->reg_mappings.ipclite_iova,
 			device->res->reg_mappings.ipclite_phyaddr,
 			device->res->reg_mappings.ipclite_size,
-			IOMMU_READ | IOMMU_WRITE);
+			IOMMU_READ | IOMMU_WRITE, 0);
 		if (rc) {
-			dprintk(CVP_ERR, "map ipclite fail %d %#x %#x %#x\n",
+			dprintk(CVP_ERR, "map ipclite fail %d %#llx %#llx %#x\n",
 				rc, device->res->reg_mappings.ipclite_iova,
 				device->res->reg_mappings.ipclite_phyaddr,
 				device->res->reg_mappings.ipclite_size);
@@ -2229,9 +2234,9 @@ static int __hwfence_regs_map(struct iris_hfi_device *device)
 			device->res->reg_mappings.hwmutex_iova,
 			device->res->reg_mappings.hwmutex_phyaddr,
 			device->res->reg_mappings.hwmutex_size,
-			IOMMU_MMIO | IOMMU_READ | IOMMU_WRITE);
+			IOMMU_MMIO | IOMMU_READ | IOMMU_WRITE, 0);
 		if (rc) {
-			dprintk(CVP_ERR, "map hwmutex fail %d %#x %#x %#x\n",
+			dprintk(CVP_ERR, "map hwmutex fail %d %#llx %#llx %#x\n",
 				rc, device->res->reg_mappings.hwmutex_iova,
 				device->res->reg_mappings.hwmutex_phyaddr,
 				device->res->reg_mappings.hwmutex_size);
@@ -2243,9 +2248,9 @@ static int __hwfence_regs_map(struct iris_hfi_device *device)
 			device->res->reg_mappings.aon_iova,
 			device->res->reg_mappings.aon_phyaddr,
 			device->res->reg_mappings.aon_size,
-			IOMMU_MMIO | IOMMU_READ | IOMMU_WRITE);
+			IOMMU_MMIO | IOMMU_READ | IOMMU_WRITE, 0);
 		if (rc) {
-			dprintk(CVP_ERR, "map aon fail %d %#x %#x %#x\n",
+			dprintk(CVP_ERR, "map aon fail %d %#llx %#llx %#x\n",
 				rc, device->res->reg_mappings.aon_iova,
 				device->res->reg_mappings.aon_phyaddr,
 				device->res->reg_mappings.aon_size);
@@ -2257,9 +2262,9 @@ static int __hwfence_regs_map(struct iris_hfi_device *device)
 			device->res->reg_mappings.timer_iova,
 			device->res->reg_mappings.timer_phyaddr,
 			device->res->reg_mappings.timer_size,
-			IOMMU_MMIO | IOMMU_READ | IOMMU_WRITE);
+			IOMMU_MMIO | IOMMU_READ | IOMMU_WRITE, 0);
 		if (rc) {
-			dprintk(CVP_ERR, "map timer fail %d %#x %#x %#x\n",
+			dprintk(CVP_ERR, "map timer fail %d %#llx %#llx %#x\n",
 				rc, device->res->reg_mappings.timer_iova,
 				device->res->reg_mappings.timer_phyaddr,
 				device->res->reg_mappings.timer_size);
@@ -3738,7 +3743,7 @@ static int __init_reset_clk(struct msm_cvp_platform_resources *res,
 			dprintk(CVP_ERR, "reset get exclusive fail %d\n", rc);
 			return rc;
 		}
-		dprintk(CVP_PWR, "reset_clk: name %s get exclusive rst %llx\n",
+		dprintk(CVP_PWR, "reset_clk: name %s get exclusive rst %pK\n",
 				rst_set->reset_tbl[reset_index].name, rst);
 	} else if (rst_info->required_stage == CVP_ON_INIT) {
 		rst = devm_reset_control_get(&res->pdev->dev,
@@ -3748,7 +3753,7 @@ static int __init_reset_clk(struct msm_cvp_platform_resources *res,
 			dprintk(CVP_ERR, "reset get fail %d\n", rc);
 			return rc;
 		}
-		dprintk(CVP_PWR, "reset_clk: name %s get rst %llx\n",
+		dprintk(CVP_PWR, "reset_clk: name %s get rst %pK\n",
 				rst_set->reset_tbl[reset_index].name, rst);
 	} else {
 		dprintk(CVP_ERR, "Invalid reset stage\n");
@@ -3937,20 +3942,32 @@ static int __init_bus(struct iris_hfi_device *device)
 		WARN(dev_get_drvdata(bus->dev), "%s's drvdata already set\n",
 				dev_name(bus->dev));
 		dev_set_drvdata(bus->dev, device);
-		bus->client = icc_get(&device->res->pdev->dev,
-				bus->master, bus->slave);
-		if (IS_ERR_OR_NULL(bus->client)) {
-			rc = PTR_ERR(bus->client) ?: -EBADHANDLE;
-			dprintk(CVP_ERR, "Failed to register bus %s: %d\n",
-					bus->name, rc);
+
+		/*
+		 * The CVP bus nodes describe their exact interconnect path in
+		 * DT. Never power on the CVP without every bus voted: a
+		 * missing path leaves the NoC unconfigured and the first
+		 * register write can hang the SoC.
+		 */
+		bus->client = of_icc_get(bus->dev, bus->name);
+		if (IS_ERR(bus->client)) {
+			rc = PTR_ERR(bus->client);
 			bus->client = NULL;
-			goto err_add_dev;
+			dprintk(CVP_ERR, "Failed to get bus %s path: %d\n",
+					bus->name, rc);
+			goto err_deinit_bus;
+		}
+		if (!bus->client) {
+			rc = -ENODEV;
+			dprintk(CVP_ERR, "No interconnect path for bus %s\n",
+					bus->name);
+			goto err_deinit_bus;
 		}
 	}
 
 	return 0;
 
-err_add_dev:
+err_deinit_bus:
 	__deinit_bus(device);
 	return rc;
 }
@@ -4610,7 +4627,8 @@ static int __iris_power_on(struct iris_hfi_device *device)
 			device->bus_vote.data_count);
 	if (rc) {
 		dprintk(CVP_ERR, "Failed to vote buses, err: %d\n", rc);
-		goto fail_vote_buses;
+		/* Roll back any bus that was voted before the failure. */
+		goto fail_enable_controller;
 	}
 
 	rc = __power_on_controller(device);
@@ -4690,7 +4708,6 @@ fail_enable_core:
 	__power_off_controller(device);
 fail_enable_controller:
 	__unvote_buses(device);
-fail_vote_buses:
 	device->power_enabled = false;
 	return rc;
 }

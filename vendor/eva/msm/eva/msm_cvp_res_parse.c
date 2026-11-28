@@ -134,7 +134,7 @@ static int msm_cvp_load_ipcc_regs(struct msm_cvp_platform_resources *res)
 	res->ipcc_reg_size = reg_config[1];
 
 	dprintk(CVP_CORE,
-		"ipcc reg_base = %x, reg_size = %x\n",
+		"ipcc reg_base = %#llx, reg_size = %#x\n",
 		res->ipcc_reg_base,
 		res->ipcc_reg_size
 	);
@@ -192,7 +192,7 @@ static int msm_cvp_load_regspace_mapping(struct msm_cvp_platform_resources *res)
 	res->reg_mappings.timer_phyaddr = timer_config[2];
 
 	dprintk(CVP_CORE,
-	"reg mappings %#x %#x %#x %#x %#x %#X %#x %#x %#x %#x %#x %#x\n",
+	"reg mappings %#llx %#x %#llx %#llx %#x %#llx %#llx %#x %#llx %#llx %#x %#llx\n",
 	res->reg_mappings.ipclite_iova, res->reg_mappings.ipclite_size,
 	res->reg_mappings.ipclite_phyaddr, res->reg_mappings.hwmutex_iova,
 	res->reg_mappings.hwmutex_size, res->reg_mappings.hwmutex_phyaddr,
@@ -647,7 +647,7 @@ static int msm_cvp_load_regulator_table(
 					"Failed to alloc memory for regulator name\n");
 			goto err_reg_name_alloc;
 		}
-		strlcpy(rinfo->name, domains_property->name,
+		strscpy(rinfo->name, domains_property->name,
 			(supply - domains_property->name) + 1);
 
 		rinfo->has_hw_power_collapse = of_property_read_bool(
@@ -1015,7 +1015,7 @@ static int msm_cvp_setup_context_bank(struct msm_cvp_platform_resources *res,
 		struct context_bank_info *cb, struct device *dev)
 {
 	int rc = 0;
-	struct bus_type *bus;
+	const struct bus_type *bus;
 
 	if (!dev || !cb || !res) {
 		dprintk(CVP_ERR,

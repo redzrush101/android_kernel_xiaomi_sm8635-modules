@@ -923,7 +923,7 @@ int msm_cvp_session_start(struct msm_cvp_inst *inst,
 		goto stop_thread;
 	}
 
-	pr_info_ratelimited(CVP_DBG_TAG "session %llx (%#x) started\n",
+	pr_info_ratelimited(CVP_DBG_TAG "session %pK (%#x) started\n",
 		"sess", inst, hash32_ptr(inst->session));
 
 	return 0;
@@ -967,7 +967,7 @@ int msm_cvp_session_stop(struct msm_cvp_inst *inst,
 	if (sq->state != QUEUE_START) {
 		spin_unlock(&sq->lock);
 		dprintk(CVP_ERR,
-			"%s: Stop not allowed - curr state %d,  inst %llx, sess %llx, %s type %d\n",
+			"%s: Stop not allowed - curr state %d,  inst %pK, sess %pK, %s type %d\n",
 			__func__, sq->state, inst, inst->session, inst->proc_name,
 			inst->session_type);
 		rc = -EINVAL;
@@ -977,7 +977,7 @@ int msm_cvp_session_stop(struct msm_cvp_inst *inst,
 	if (sq->state == QUEUE_STOP) {
 		spin_unlock(&sq->lock);
 		dprintk(CVP_WARN,
-				"%s: Double stop session - inst %llx, sess %llx, %s of type %d\n",
+				"%s: Double stop session - inst %pK, sess %pK, %s of type %d\n",
 				__func__, inst, inst->session, inst->proc_name, inst->session_type);
 		return rc;
 	}
@@ -1394,7 +1394,7 @@ static int cvp_drain_fence_sched_list(struct msm_cvp_inst *inst)
 	wait_time = count * 1000;
 	wait_time *= inst->core->resources.msm_cvp_hw_rsp_timeout;
 
-	dprintk(CVP_SYNX, "%s: wait %d us for %d fence command\n",
+	dprintk(CVP_SYNX, "%s: wait %lu us for %d fence command\n",
 			__func__, wait_time, count);
 
 	count = 0;
@@ -1518,7 +1518,7 @@ static int cvp_flush_all(struct msm_cvp_inst *inst)
 	if (!s)
 		return -ECONNRESET;
 
-	dprintk(CVP_SESS, "session %llx (%#x)flush all starts\n",
+	dprintk(CVP_SESS, "session %pK (%#x)flush all starts\n",
 			inst, hash32_ptr(inst->session));
 	q = &inst->fence_cmd_queue;
 	ops_tbl = inst->core->dev_ops;

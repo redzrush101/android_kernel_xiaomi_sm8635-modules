@@ -243,7 +243,7 @@ struct msm_cvp_inst *msm_cvp_open(int session_type, struct task_struct *task)
 
 	inst->debugfs_root =
 		msm_cvp_debugfs_init_inst(inst, core->debugfs_root);
-	strlcpy(inst->proc_name, task->comm, TASK_COMM_LEN);
+	strscpy(inst->proc_name, task->comm, TASK_COMM_LEN);
 
 	return inst;
 fail_init:
@@ -366,7 +366,7 @@ wait_frame:
 stop_session:
 	tmp = cvp_get_inst_validate(inst->core, inst);
 	if (!tmp) {
-		dprintk(CVP_ERR, "%s has a invalid session %llx\n",
+		dprintk(CVP_ERR, "%s has a invalid session %pK\n",
 			__func__, inst);
 		goto exit;
 	}
@@ -374,7 +374,7 @@ stop_session:
 	if (sq->state == QUEUE_STOP) {
 		spin_unlock(&sq->lock);
 		dprintk(CVP_WARN,
-			"%s: Double stop session - inst %llx, sess %llx, %s of type %d\n",
+			"%s: Double stop session - inst %pK, sess %pK, %s of type %d\n",
 			__func__, inst, inst->session, inst->proc_name, inst->session_type);
 		goto release_arp;
 	}

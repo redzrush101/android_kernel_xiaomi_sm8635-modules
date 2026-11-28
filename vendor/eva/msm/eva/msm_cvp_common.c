@@ -140,7 +140,7 @@ static void put_inst_helper(struct kref *kref)
 void cvp_put_inst(struct msm_cvp_inst *inst)
 {
 	if (!inst || (kref_read(&inst->kref) < 1)) {
-		dprintk(CVP_ERR, "Invalid session %llx\n", inst);
+		dprintk(CVP_ERR, "Invalid session %pK\n", inst);
 		WARN_ON(true);
 		return;
 	}
@@ -412,7 +412,7 @@ static void handle_session_init_done(enum hal_command_response cmd, void *data)
 	core = cvp_driver->cvp_core;
 	inst = cvp_get_inst(cvp_driver->cvp_core, response->session_id);
 	if (!inst) {
-		dprintk(CVP_WARN, "%s:Got a response for an inactive session %#x\n",
+		dprintk(CVP_WARN, "%s:Got a response for an inactive session %pK\n",
 				__func__, response->session_id);
 		list_for_each_entry(inst, &core->instances, list)
 			cvp_print_inst(CVP_WARN, inst);
@@ -687,7 +687,7 @@ static void handle_session_close(enum hal_command_response cmd, void *data)
 	core = cvp_driver->cvp_core;
 	inst = cvp_get_inst(cvp_driver->cvp_core, response->session_id);
 	if (!inst) {
-		dprintk(CVP_WARN, "%s: response for an inactive session %#x\n",
+		dprintk(CVP_WARN, "%s: response for an inactive session %pK\n",
 				__func__, response->session_id);
 
 		list_for_each_entry(inst, &core->instances, list)
@@ -1224,7 +1224,7 @@ void msm_cvp_ssr_handler(struct work_struct *work)
 		dprintk(CVP_ERR, "Session abort triggered\n");
 		list_for_each_entry(inst, &core->instances, list) {
 			dprintk(CVP_WARN,
-				"Session to abort: inst %#x ref %x\n",
+				"Session to abort: inst %pK ref %d\n",
 				inst, kref_read(&inst->kref));
 			break;
 		}

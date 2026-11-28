@@ -21,6 +21,14 @@
 #include "cvp_core_hfi.h"
 #include "msm_cvp_dsp.h"
 
+/*
+ * The downstream IOMMU upstream-hint attribute was folded into the generic
+ * cache-coherency handling before Linux 6.12; keep the branch a no-op.
+ */
+#ifndef DMA_ATTR_IOMMU_USE_UPSTREAM_HINT
+#define DMA_ATTR_IOMMU_USE_UPSTREAM_HINT 0
+#endif
+
 static void * __cvp_dma_buf_vmap(struct dma_buf *dbuf)
 {
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 16, 0))
@@ -88,7 +96,7 @@ static int msm_dma_get_device_address(struct dma_buf *dbuf, u32 align,
 			dprintk(CVP_ERR, "Failed to attach dmabuf\n");
 			goto mem_buf_attach_failed;
 		}
-		dprintk(CVP_MEM, "%s: CB dev: %s, attach dev: %s, attach: 0x%lx, dbuf: 0x%lx",
+		dprintk(CVP_MEM, "%s: CB dev: %s, attach dev: %s, attach: %pK, dbuf: %pK",
 			__func__, dev_name(cb->dev), dev_name(attach->dev), attach, dbuf);
 
 		/*
@@ -110,9 +118,9 @@ static int msm_dma_get_device_address(struct dma_buf *dbuf, u32 align,
 
 		table = dma_buf_map_attachment(attach, DMA_BIDIRECTIONAL);
 		if (IS_ERR_OR_NULL(table)) {
-			dprintk(CVP_ERR, "Failed to map table %d\n", PTR_ERR(table));
+			dprintk(CVP_ERR, "Failed to map table %ld\n", PTR_ERR(table));
 			dprintk(CVP_ERR,
-				"Mapping detail dma_buf 0x%llx, %s, size %#x\n",
+				"Mapping detail dma_buf %pK, %s, size %#zx\n",
 				dbuf, dbuf->name, dbuf->size);
 			rc = PTR_ERR(table) ?: -ENOMEM;
 			goto mem_map_table_failed;
@@ -133,7 +141,7 @@ static int msm_dma_get_device_address(struct dma_buf *dbuf, u32 align,
 		mapping_info->buf = dbuf;
 		mapping_info->cb_info = (void *)cb;
 
-		dprintk(CVP_MEM, "%s: sg-table: 0x%lx, dbuf: 0x%lx, table->sgl->dma_address: 0x%lx",
+		dprintk(CVP_MEM, "%s: sg-table: %pK, dbuf: %pK, table->sgl->dma_address: %#llx",
 			__func__, table, dbuf, table->sgl->dma_address);
 	} else {
 		dprintk(CVP_MEM, "iommu not present, use phys mem addr\n");
@@ -174,9 +182,9 @@ static int msm_dma_put_device_address(u32 flags,
 	table = mapping_info->table;
 	cb = (struct context_bank_info *) mapping_info->cb_info;
 	dbuf = mapping_info->buf;
-	dprintk(CVP_MEM, "%s: CB dev_name: %s, attach dev_name: %s, attach: 0x%lx, dbuf: 0x%lx",
+	dprintk(CVP_MEM, "%s: CB dev_name: %s, attach dev_name: %s, attach: %pK, dbuf: %pK",
 		__func__, dev_name(cb->dev), dev_name(attach->dev), attach, dbuf);
-	dprintk(CVP_MEM, "%s: sg-table: 0x%lx, dbuf: 0x%lx, table->sgl->dma_address: 0x%lx",
+	dprintk(CVP_MEM, "%s: sg-table: %pK, dbuf: %pK, table->sgl->dma_address: %#llx",
 		__func__, table, dbuf, table->sgl->dma_address);
 
 	dma_buf_unmap_attachment(mapping_info->attach,
@@ -385,7 +393,7 @@ static int alloc_dma_mem(size_t size, u32 align, int map_kernel,
 	dbuf = dma_heap_buffer_alloc(heap, size, 0, 0);
 	if (IS_ERR_OR_NULL(dbuf)) {
 		dprintk(CVP_ERR,
-			"Failed to allocate shared memory = %x bytes, %x %x\n",
+			"Failed to allocate shared memory = %zx bytes, %#x %ld\n",
 			size, mem->flags, PTR_ERR(dbuf));
 		rc = -ENOMEM;
 		goto fail_shared_mem_alloc;
@@ -443,7 +451,7 @@ static int alloc_dma_mem(size_t size, u32 align, int map_kernel,
 	}
 
 	dprintk(CVP_MEM,
-		"%s: dma_buf=%pK,iova=%x,size=%d,kvaddr=%pK,flags=%#lx\n",
+		"%s: dma_buf=%pK,iova=%#x,size=%u,kvaddr=%pK,flags=%#x\n",
 		__func__, mem->dma_buf, mem->device_addr, mem->size,
 		mem->kvaddr, mem->flags);
 	return rc;
