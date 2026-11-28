@@ -593,6 +593,12 @@ static int cpucp_log_probe(struct platform_device *pdev)
 	if (!info)
 		return -ENOMEM;
 	ret = of_property_read_u32(dev->of_node, "qcom,log-type", &log_type);
+	if (ret == -EINVAL &&
+	    of_device_is_compatible(dev->of_node, "qcom,cpucp-log")) {
+		/* The Cliffs cpucp-log node predates qcom,log-type. */
+		log_type = CPUCP;
+		ret = 0;
+	}
 	if (log_type >= NUM_CPUCP_LOG_TYPES || ret < 0) {
 		dev_err(dev, "Invalid log type:%u, ret:%d\n", log_type, ret);
 		return -ENODEV;
