@@ -5,6 +5,7 @@
  */
 
 #include <linux/of.h>
+#include <linux/irq.h>
 #include <linux/clk.h>
 #include <linux/slab.h>
 #include <linux/gpio.h>
@@ -3164,11 +3165,12 @@ int cam_soc_util_request_irq(struct device *dev,
 	unsigned long mem_block_start)
 {
 	int rc;
+	bool pending = false;
 
 	rc = devm_request_irq(dev,
 		irq_line_start,
 		handler,
-		IRQF_TRIGGER_RISING,
+		IRQF_TRIGGER_RISING | IRQF_NO_AUTOEN,
 		irq_name,
 		irq_data);
 	if (rc) {
@@ -3176,7 +3178,11 @@ int cam_soc_util_request_irq(struct device *dev,
 		return -EBUSY;
 	}
 
-	disable_irq(irq_line_start);
+	if (!irq_get_irqchip_state(irq_line_start,
+			IRQCHIP_STATE_PENDING, &pending) && pending)
+		CAM_WARN(CAM_UTIL,
+			"irq %u %s pending at request; autoenable disabled",
+			irq_line_start, irq_name);
 
 	return rc;
 }
